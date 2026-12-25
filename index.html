@@ -184,6 +184,12 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { RGBELoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/RGBELoader.js';
+import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/RenderPass.js';
+import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/SSAOPass.js';
+import { SSRPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/SSRPass.js';
+import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/OutputPass.js';
 
 // ---------- Рендер и атмосфера ----------
 const $=id=>document.getElementById(id);
@@ -195,6 +201,27 @@ const camera=new THREE.PerspectiveCamera(MOBILE?68:74,innerWidth/innerHeight,.08
 const renderer=new THREE.WebGLRenderer({antialias:!LOW_SPEC,powerPreference:'high-performance',stencil:false,depth:true});
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?(LOW_SPEC?1.15:1.65):1.9));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;renderer.shadowMap.enabled=!LOW_SPEC;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
+
+// Кинематографический post-processing: контактное затенение, SSR-отражения и мягкий bloom.
+// На слабых телефонах тяжёлые эффекты автоматически отключаются ради FPS.
+const composer=new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+let ssaoPass=null,ssrPass=null;
+if(!LOW_SPEC){
+ ssaoPass=new SSAOPass(scene,camera,innerWidth,innerHeight);
+ ssaoPass.kernelRadius=MOBILE?8:12;ssaoPass.minDistance=.002;ssaoPass.maxDistance=.16;
+ composer.addPass(ssaoPass);
+}
+if(!LOW_SPEC&&(!MOBILE||(navigator.deviceMemory||4)>=6)){
+ ssrPass=new SSRPass({renderer,scene,camera,width:innerWidth,height:innerHeight,groundReflector:null,selects:null});
+ ssrPass.thickness=.018;ssrPass.infiniteThick=false;ssrPass.maxDistance=42;ssrPass.opacity=.42;
+ ssrPass.blur=true;ssrPass.blurKernelSize=2;
+ composer.addPass(ssrPass);
+}
+const bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),MOBILE?.22:.32,.42,.88);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
 scene.add(new THREE.HemisphereLight(0xd7e2d6,0x293329,1.32));
 const sun=new THREE.DirectionalLight(0xffe6bd,MOBILE?1.95:2.25);sun.position.set(-34,42,-20);sun.castShadow=!LOW_SPEC;sun.shadow.mapSize.set(MOBILE?(LOW_SPEC?512:768):1536,MOBILE?(LOW_SPEC?512:768):1536);sun.shadow.camera.near=.5;sun.shadow.camera.far=145;sun.shadow.bias=-.00015;sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.normalBias=.035;scene.add(sun);scene.add(sun.target);
 
@@ -438,10 +465,10 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  sun.position.set(px-34,terrain(px,pz)+42,pz-20);sun.target.position.set(px,terrain(px,pz),pz);
  if(connection&&connection.open&&now-lastSend>85){lastSend=now;try{connection.send({type:'state',name:playerName(),x:px,z:pz,yaw,health,hunger,thirst})}catch(e){}}
  if(now-lastHud>180){lastHud=now;$('position').textContent=`X ${px.toFixed(0)} · Z ${pz.toFixed(0)}`}if(now-lastSaveAt>1100)savePlayerState()
- renderer.render(scene,camera);
+ composer.render();
 }
 updateChunks();camera.position.set(0,terrain(0,0)+1.72,0);animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?(LOW_SPEC?1.08:1.5):1.75))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?(LOW_SPEC?1.08:1.5):1.75));composer.setSize(innerWidth,innerHeight)});
 addEventListener('beforeunload',()=>{savePlayerState(true);try{connection?.close();peer?.destroy()}catch{}});
  addEventListener('pagehide',()=>savePlayerState(true));
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')savePlayerState(true)});
