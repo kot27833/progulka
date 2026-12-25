@@ -264,37 +264,30 @@ function makeChunk(cx,cz){
  const trees=[];for(let i=0,treeCount=MOBILE?44:58;i<treeCount;i++){const x=(rand()-.5)*(CHUNK-7),z=(rand()-.5)*(CHUNK-7),wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z;if(Math.hypot(wx,wz)<10.5)continue;const h=6.2+rand()*5.4,type=rand()<.72?'pine':'broad';trees.push({x:wx,z:wz,wx,wz,h,type,rot:rand()*Math.PI*2,w:.75+rand()*.45});obstacles.push({x:wx,z:wz,r:type==='pine'?.62:.72})}
  const trunk=instanced(group,shared.trunk,matTrunk,trees.length);
  const pines=trees.filter(t=>t.type==='pine'),broad=trees.filter(t=>t.type==='broad');
- const low=instanced(group,shared.cone,matPine,pines.length),mid=instanced(group,shared.cone,matPineLight,pines.length),top=instanced(group,shared.cone,matPine,pines.length);
+ 
  const b1=instanced(group,shared.leaf,matLeaf,broad.length),b2=instanced(group,shared.leaf,matPineLight,broad.length);
- const pineBunches=instanced(group,shared.pineBunch,matPineBunch,pines.length*11);
- const pineCards=instanced(group,shared.branchCard,matTwigPhoto,pines.length*10);
- const broadBunches=instanced(group,shared.broadBunch,matBroadBunch,broad.length*9);
+ 
+ const pineCards=instanced(group,shared.branchCard,matTwigPhoto,pines.length*28);
+ 
  const broadCards=instanced(group,shared.leafCard,matBroadLeafPhoto,broad.length*16);
  const treeShadows=instanced(group,shared.shadow,matTreeShadow,trees.length);
- let ti=0,pi=0,bi=0,ni=0,li=0,si=0,ci=0,leafI=0;
+ let ti=0,pi=0,bi=0,si=0,ci=0,leafI=0;
  for(const t of trees){const base=terrain(t.wx,t.wz),w=t.w,h=t.h;setInstance(trunk,ti++,t.x,base+h*.48,t.z,w,h/5.8,w,t.rot);
   setInstance(treeShadows,si++,t.x,base+.018,t.z,h*.76,h*.48,1,t.rot);
   if(t.type==='pine'){
-   setInstance(low,pi,t.x,base+h*.53,t.z,h*.245,h*.49/3,h*.245,t.rot);
-   setInstance(mid,pi,t.x,base+h*.70,t.z,h*.188,h*.42/3,h*.188,t.rot);
-   setInstance(top,pi,t.x,base+h*.85,t.z,h*.13,h*.34/3,h*.13,t.rot);
-   // Неровные объёмы хвои ломают идеальный конусный силуэт.
-   for(let j=0;j<11;j++){const level=.39+j*.045,angle=t.rot+j*2.399963,rad=h*(.2-(level-.39)*.13),sz=.23+hash(Math.round(t.wx*7+j),Math.round(t.wz*9))* .17;
-    setInstance(pineBunches,ni++,t.x+Math.cos(angle)*rad,base+h*level,t.z+Math.sin(angle)*rad,sz*1.25,sz*.78,sz*.92,angle)}
-   // Фотографические ветви с альфа-маской дают хвое сложный натуральный контур.
-   for(let j=0;j<10;j++){const ring=Math.floor(j/5),slot=j%5,angle=t.rot+slot*1.2566+ring*.34,level=.49+ring*.18,rad=h*(.12+ring*.045),scale=.84+hash(Math.round(t.wx*3+j),Math.round(t.wz*5+j))*.22;
-    setInstance(pineCards,ci++,t.x+Math.cos(angle)*rad,base+h*level,t.z+Math.sin(angle)*rad,h*.35*scale,h*.18*scale,1,angle)}pi++;
+   // Вместо геометрических конусов — ветви с фотографической альфа-текстурой.
+   // 7 ярусов по 4 направления дают неровную, естественную крону.
+   for(let j=0;j<28;j++){const level=.28+Math.floor(j/4)*.095,slot=j%4,angle=t.rot+slot*Math.PI/2+(Math.floor(j/4)%2)*.34,rad=h*(.12+(1-level)*.16),scale=.82+hash(Math.round(t.wx*3+j),Math.round(t.wz*5+j))*.34;
+    setInstance(pineCards,ci++,t.x+Math.cos(angle)*rad,base+h*level,t.z+Math.sin(angle)*rad,h*.37*scale,h*.115*scale,1,angle)}pi++;
   }else{
    setInstance(b1,bi,t.x,base+h*.72,t.z,h*.22,h*.22,h*.22,t.rot);
    setInstance(b2,bi,t.x+h*.12,base+h*.80,t.z-h*.08,h*.15,h*.16,h*.15,t.rot);
-   for(let j=0;j<7;j++){const angle=t.rot+j*2.399963,level=.56+(j%4)*.085,rad=h*(.12+(j%2)*.075),sz=.27+hash(Math.round(t.wx*5+j),Math.round(t.wz*7+j))* .14;
-    setInstance(broadBunches,li++,t.x+Math.cos(angle)*rad,base+h*level,t.z+Math.sin(angle)*rad,sz*1.2,sz,sz,angle)}
    // Фотографические листья на нескольких плоскостях создают естественный рваный контур кроны.
    for(let j=0;j<16;j++){const angle=t.rot+j*1.5708,level=.57+(j%6)*.047,rad=h*(.12+(j%3)*.032),scale=.78+hash(Math.round(t.wx*11+j),Math.round(t.wz*13+j))*.4;
     setInstance(broadCards,leafI++,t.x+Math.cos(angle)*rad,base+h*level,t.z+Math.sin(angle)*rad,h*.28*scale,h*.22*scale,1,angle)}bi++;
   }
  }
- for(const m of [trunk,low,mid,top,b1,b2,pineBunches,broadBunches,pineCards,broadCards,treeShadows])if(m){m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();if(m===trunk)m.castShadow=true;}
+ for(const m of [trunk,b1,b2,pineCards,broadCards,treeShadows])if(m){m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();if(m===trunk)m.castShadow=true;}
  // Молодой кустарник и трава — отдельные инстансы, а не тысячи объектов.
  const bushCount=MOBILE?58:82;const bushes=instanced(group,shared.bush,matBush,bushCount);for(let i=0;i<bushCount;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.45+rand()*.9;setInstance(bushes,i,wx,terrain(wx,wz)+.2,wz,s,s*.8,s,rand()*6.28)}bushes.instanceMatrix.needsUpdate=true;
  const grassCount=MOBILE?270:380;const grasses=instanced(group,shared.grass,matGrass,grassCount);for(let i=0;i<grassCount;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.65+rand()*1.1;setInstance(grasses,i,wx,terrain(wx,wz)+s*.2,wz,s,s,s,rand()*6.28)}grasses.instanceMatrix.needsUpdate=true;
