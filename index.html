@@ -148,14 +148,15 @@ import { RGBELoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
 
 // ---------- Рендер и атмосфера ----------
 const $=id=>document.getElementById(id);
+const MOBILE=matchMedia('(pointer:coarse)').matches||innerWidth<760;
 const scene=new THREE.Scene();
 const sky=new THREE.Color(0x899b91);scene.background=sky;scene.fog=new THREE.FogExp2(0x9aa99b,0.014);
-const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.08,230);camera.rotation.order='YXZ';
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,(innerWidth<760)?1.25:1.65));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const camera=new THREE.PerspectiveCamera(MOBILE?70:76,innerWidth/innerHeight,.08,230);camera.rotation.order='YXZ';
+const renderer=new THREE.WebGLRenderer({antialias:!MOBILE,powerPreference:'high-performance',stencil:false,depth:true});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.12:1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;renderer.shadowMap.enabled=!MOBILE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xc9d8d0,0x293329,1.15));
-const sun=new THREE.DirectionalLight(0xffe6bd,2.1);sun.position.set(-34,42,-20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.near=.5;sun.shadow.camera.far=145;sun.shadow.bias=-.00015;sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.normalBias=.035;scene.add(sun);scene.add(sun.target);
+const sun=new THREE.DirectionalLight(0xffe6bd,MOBILE?1.65:2.1);sun.position.set(-34,42,-20);sun.castShadow=!MOBILE;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.near=.5;sun.shadow.camera.far=145;sun.shadow.bias=-.00015;sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.normalBias=.035;scene.add(sun);scene.add(sun.target);
 
 // Настоящая 360° HDR-панорама леса: дешёвый трюк для реалистичной дальней перспективы.
 // HDRI и PBR-карты — CC0 от Poly Haven; если CDN недоступен, остаётся процедурный fallback.
@@ -180,7 +181,7 @@ const matBroadBunch=new THREE.MeshStandardMaterial({color:0x40583a,roughness:1})
 
 // PBR-фототекстуры: листва/хвоя на земле и настоящая кора с normal map.
 const texLoader=new THREE.TextureLoader();texLoader.setCrossOrigin('anonymous');
-function surfaceTexture(url,repeat,colorMap=false){const t=texLoader.load(url,undefined,undefined,e=>console.warn('Texture failed:',url,e));t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeat,repeat);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());if(colorMap)t.colorSpace=THREE.SRGBColorSpace;return t}
+function surfaceTexture(url,repeat,colorMap=false){const t=texLoader.load(url,undefined,undefined,e=>console.warn('Texture failed:',url,e));t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeat,repeat);t.anisotropy=Math.min(MOBILE?2:8,renderer.capabilities.getMaxAnisotropy());if(colorMap)t.colorSpace=THREE.SRGBColorSpace;return t}
 const groundAlbedo=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_diff_1k.jpg',14,true);
 const groundNormal=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_nor_gl_1k.jpg',14);
 const groundRough=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_rough_1k.jpg',14);
@@ -217,7 +218,7 @@ function makeGround(cx,cz,group){
 }
 function makeChunk(cx,cz){
  const key=`${cx},${cz}`,group=new THREE.Group(),rand=rngFor(cx,cz),obstacles=[];group.name=key;scene.add(group);makeGround(cx,cz,group);
- const trees=[];for(let i=0;i<33;i++){const x=(rand()-.5)*(CHUNK-7),z=(rand()-.5)*(CHUNK-7),wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z;if(Math.hypot(wx,wz)<10.5)continue;const h=6.2+rand()*5.4,type=rand()<.72?'pine':'broad';trees.push({x:wx,z:wz,wx,wz,h,type,rot:rand()*Math.PI*2,w:.75+rand()*.45});obstacles.push({x:wx,z:wz,r:type==='pine'?.62:.72})}
+ const trees=[];for(let i=0,treeCount=MOBILE?23:33;i<treeCount;i++){const x=(rand()-.5)*(CHUNK-7),z=(rand()-.5)*(CHUNK-7),wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z;if(Math.hypot(wx,wz)<10.5)continue;const h=6.2+rand()*5.4,type=rand()<.72?'pine':'broad';trees.push({x:wx,z:wz,wx,wz,h,type,rot:rand()*Math.PI*2,w:.75+rand()*.45});obstacles.push({x:wx,z:wz,r:type==='pine'?.62:.72})}
  const trunk=instanced(group,shared.trunk,matTrunk,trees.length);
  const pines=trees.filter(t=>t.type==='pine'),broad=trees.filter(t=>t.type==='broad');
  const low=instanced(group,shared.cone,matPine,pines.length),mid=instanced(group,shared.cone,matPineLight,pines.length),top=instanced(group,shared.cone,matPine,pines.length);
@@ -248,12 +249,12 @@ function makeChunk(cx,cz){
  }
  for(const m of [trunk,low,mid,top,b1,b2,pineBunches,broadBunches,pineCards,treeShadows])if(m){m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();if(m===trunk)m.castShadow=true;}
  // Молодой кустарник и трава — отдельные инстансы, а не тысячи объектов.
- const bushes=instanced(group,shared.bush,matBush,52);for(let i=0;i<52;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.45+rand()*.9;setInstance(bushes,i,wx,terrain(wx,wz)+.2,wz,s,s*.8,s,rand()*6.28)}bushes.instanceMatrix.needsUpdate=true;
- const grasses=instanced(group,shared.grass,matGrass,155);for(let i=0;i<155;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.65+rand()*1.1;setInstance(grasses,i,wx,terrain(wx,wz)+s*.2,wz,s,s,s,rand()*6.28)}grasses.instanceMatrix.needsUpdate=true;
+ const bushCount=MOBILE?30:52;const bushes=instanced(group,shared.bush,matBush,bushCount);for(let i=0;i<bushCount;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.45+rand()*.9;setInstance(bushes,i,wx,terrain(wx,wz)+.2,wz,s,s*.8,s,rand()*6.28)}bushes.instanceMatrix.needsUpdate=true;
+ const grassCount=MOBILE?86:155;const grasses=instanced(group,shared.grass,matGrass,grassCount);for(let i=0;i<grassCount;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.65+rand()*1.1;setInstance(grasses,i,wx,terrain(wx,wz)+s*.2,wz,s,s,s,rand()*6.28)}grasses.instanceMatrix.needsUpdate=true;
  const rocks=instanced(group,shared.rock,matRock,9);for(let i=0;i<9;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.25+rand()*.55;setInstance(rocks,i,wx,terrain(wx,wz)+s*.45,wz,s*1.2,s*.8,s,rand()*6.28);obstacles.push({x:wx,z:wz,r:s*.8})}rocks.instanceMatrix.needsUpdate=true;rocks.castShadow=true;
  activeChunks.set(key,group);obstaclesByChunk.set(key,obstacles);
 }
-function updateChunks(){const cx=Math.floor(px/CHUNK),cz=Math.floor(pz/CHUNK);for(let x=cx-2;x<=cx+2;x++)for(let z=cz-2;z<=cz+2;z++){const k=`${x},${z}`;if(!activeChunks.has(k))makeChunk(x,z)}for(const [k,g] of activeChunks){const [x,z]=k.split(',').map(Number);if(Math.abs(x-cx)>2||Math.abs(z-cz)>2){scene.remove(g);g.traverse(o=>{if(o.geometry&&o.geometry!==shared.trunk&&o.geometry!==shared.cone&&o.geometry!==shared.leaf&&o.geometry!==shared.bush&&o.geometry!==shared.grass&&o.geometry!==shared.rock&&o.geometry!==shared.shadow&&o.geometry!==shared.branchCard)o.geometry.dispose()});activeChunks.delete(k);obstaclesByChunk.delete(k)}}$('coords').textContent=`ЧАНК ${cx} : ${cz}`}
+function updateChunks(){const cx=Math.floor(px/CHUNK),cz=Math.floor(pz/CHUNK),radius=MOBILE?1:2;for(let x=cx-radius;x<=cx+radius;x++)for(let z=cz-radius;z<=cz+radius;z++){const k=`${x},${z}`;if(!activeChunks.has(k))makeChunk(x,z)}for(const [k,g] of activeChunks){const [x,z]=k.split(',').map(Number);if(Math.abs(x-cx)>radius||Math.abs(z-cz)>radius){scene.remove(g);g.traverse(o=>{if(o.geometry&&o.geometry!==shared.trunk&&o.geometry!==shared.cone&&o.geometry!==shared.leaf&&o.geometry!==shared.bush&&o.geometry!==shared.grass&&o.geometry!==shared.rock&&o.geometry!==shared.shadow&&o.geometry!==shared.branchCard)o.geometry.dispose()});activeChunks.delete(k);obstaclesByChunk.delete(k)}}$('coords').textContent=`ЧАНК ${cx} : ${cz}`}
 
 // Костёр — узнаваемый ориентир в начале мира.
 const campfire=new THREE.Group();scene.add(campfire);campfire.position.set(0,terrain(0,0),0);
@@ -263,7 +264,7 @@ const flameMat=new THREE.MeshBasicMaterial({color:0xff9a43});const flame=new THR
 
 // Игрок и модель второго участника.
 let px=0,pz=0,yaw=0,pitch=0,started=false,walkClock=0;
-const arms=new THREE.Group();camera.add(arms);arms.position.set(.34,-.42,-.57);
+const arms=new THREE.Group();camera.add(arms);arms.position.set(.34,-.42,-.57);arms.visible=false;
 const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.48,4,7),new THREE.MeshStandardMaterial({color:0x33483e,roughness:1}));sleeve.rotation.z=-.42;sleeve.position.set(0,-.04,0);arms.add(sleeve);
 const hand=new THREE.Mesh(new THREE.SphereGeometry(.105,10,8),new THREE.MeshStandardMaterial({color:0xb78d6e,roughness:1}));hand.position.set(-.04,-.29,-.03);arms.add(hand);
 function nameSprite(name){const c=document.createElement('canvas');c.width=512;c.height=112;const ctx=c.getContext('2d');ctx.fillStyle='rgba(10,17,13,.78)';ctx.beginPath();ctx.roundRect(8,8,496,96,24);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#f0eddf';ctx.font='600 42px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(name.slice(0,18),256,58);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));sp.scale.set(2.5,.55,1);sp.position.y=2.35;return sp}
@@ -276,32 +277,36 @@ addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['ArrowUp','Arr
 let locked=false;document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);
 renderer.domElement.addEventListener('click',()=>{if(started&&!coarse&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.()});
 addEventListener('mousemove',e=>{if(locked&&started){yaw-=e.movementX*.0022;pitch-=e.movementY*.0019;pitch=THREE.MathUtils.clamp(pitch,-1.25,1.25)}});
-const base=$('stickBase'),knob=$('stickKnob');let stickId=null,stickRect=null;
-base.addEventListener('pointerdown',e=>{e.preventDefault();stickId=e.pointerId;base.setPointerCapture(e.pointerId);stickRect=base.getBoundingClientRect();moveStick(e)});
-base.addEventListener('pointermove',e=>{if(e.pointerId===stickId)moveStick(e)});
-function moveStick(e){const cx=stickRect.left+stickRect.width/2,cy=stickRect.top+stickRect.height/2,dx=e.clientX-cx,dy=e.clientY-cy,r=39,len=Math.hypot(dx,dy),k=len>r?r/len:1;const x=dx*k,y=dy*k;knob.style.left=`calc(50% + ${x}px)`;knob.style.top=`calc(50% + ${y}px)`;joyX=x/r;joyY=-y/r}
-function clearStick(e){if(e.pointerId!==stickId)return;stickId=null;joyX=joyY=0;knob.style.left='50%';knob.style.top='50%'}
-['pointerup','pointercancel','lostpointercapture'].forEach(ev=>base.addEventListener(ev,clearStick));
+const base=$('stickBase'),knob=$('stickKnob'),moveZone=$('moveZone');let stickId=null,stickOriginX=0,stickOriginY=0;
+function resetStick(e){if(e&&e.pointerId!==stickId)return;stickId=null;joyX=joyY=0;knob.style.left='50%';knob.style.top='50%';base.classList.remove('active');setTimeout(()=>{if(!stickId)base.style.display='none'},130)}
+function moveStick(e){const dx=e.clientX-stickOriginX,dy=e.clientY-stickOriginY,r=43,len=Math.hypot(dx,dy),k=len>r?r/len:1,x=dx*k,y=dy*k;knob.style.left=`calc(50% + ${x}px)`;knob.style.top=`calc(50% + ${y}px)`;const rawX=x/r,rawY=-y/r,rawLen=Math.hypot(rawX,rawY),dead=.11,scale=rawLen<=dead?0:(rawLen-dead)/(1-dead);joyX=rawLen?rawX/rawLen*scale:0;joyY=rawLen?rawY/rawLen*scale:0}
+moveZone.addEventListener('pointerdown',e=>{if(!started||!MOBILE||stickId!==null)return;e.preventDefault();stickId=e.pointerId;moveZone.setPointerCapture(e.pointerId);const r=66;stickOriginX=Math.max(r+8,Math.min(innerWidth/2-r-8,e.clientX));stickOriginY=Math.max(105,Math.min(innerHeight-r-24,e.clientY));base.style.left=stickOriginX+'px';base.style.top=stickOriginY+'px';base.style.bottom='auto';base.style.display='block';knob.style.left='50%';knob.style.top='50%';base.classList.add('active');moveStick(e)});
+moveZone.addEventListener('pointermove',e=>{if(e.pointerId===stickId)moveStick(e)});
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>moveZone.addEventListener(ev,resetStick));
 $('sprint').addEventListener('pointerdown',e=>{e.preventDefault();sprintTouch=true;$('sprint').style.background='#526c51'});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>$('sprint').addEventListener(ev,()=>{sprintTouch=false;$('sprint').style.background='#19251cbb'}));
-let lookId=null,lastLookX=0,lastLookY=0;$('lookZone').addEventListener('pointerdown',e=>{if(!started)return;lookId=e.pointerId;lastLookX=e.clientX;lastLookY=e.clientY;$('lookZone').setPointerCapture(e.pointerId)});
-$('lookZone').addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;lastLookX=e.clientX;lastLookY=e.clientY;yaw-=dx*.0044;pitch=THREE.MathUtils.clamp(pitch-dy*.0037,-1.2,1.2)});
+let lookId=null,lastLookX=0,lastLookY=0;$('lookZone').addEventListener('pointerdown',e=>{if(!started)return;e.preventDefault();lookId=e.pointerId;lastLookX=e.clientX;lastLookY=e.clientY;$('lookZone').setPointerCapture(e.pointerId)});
+$('lookZone').addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;lastLookX=e.clientX;lastLookY=e.clientY;const sens=Math.min(1.18,innerWidth/390);yaw-=dx*.00335*sens;pitch=THREE.MathUtils.clamp(pitch-dy*.0027*sens,-1.15,1.15)});
 ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>$('lookZone').addEventListener(ev,e=>{if(e.pointerId===lookId)lookId=null}));
 function canStand(nx,nz){for(const arr of obstaclesByChunk.values())for(const o of arr){const dx=nx-o.x,dz=nz-o.z;if(dx*dx+dz*dz<o.r*o.r)return false}return true}
 function goCampfire(){px=0;pz=0;yaw=0;pitch=0;toast('Вернулся к стартовому костру')}
 $('camp').addEventListener('click',goCampfire);
 
 // ---------- Онлайн без игрового сервера: PeerJS + WebRTC ----------
-let peer=null,connection=null,netRole='solo',lastSend=0;
+let peer=null,connection=null,netRole='solo',lastSend=0,roomInvite='';
 const setStatus=(text,color='#b5b69d')=>{$('netLabel').textContent=text;$('netDot').style.background=color;$('netDot').style.color=color};
 function toast(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.remove('show'),2300)}
 function playerName(){return ($('playerName').value.trim()||'Путник').slice(0,18)}
 function startWorld(){started=true;$('menu').style.display='none';$('stickBase').style.display=coarse?'block':'none';$('sprint').style.display=coarse?'block':'none';$('camp').style.display=coarse?'block':'none';if(!coarse)toast('Кликни по лесу, чтобы захватить мышь')}
 function makeRoomId(){return 'forest'+Math.random().toString(36).slice(2,9)+Math.random().toString(36).slice(2,4)}
-function showRoom(id){$('roomBox').style.display='block';$('roomCode').textContent=id}
-$('copyRoom').onclick=async()=>{try{await navigator.clipboard.writeText($('roomCode').textContent);toast('Код комнаты скопирован')}catch{toast('Код: '+$('roomCode').textContent)}};
+function makeInviteUrl(id){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',id);return u.href}
+function showRoom(id){roomInvite=makeInviteUrl(id);$('roomBox').style.display='block';$('roomCode').textContent=roomInvite}
+async function copyInvite(){try{await navigator.clipboard.writeText(roomInvite||$('roomCode').textContent);toast('Ссылка-приглашение скопирована')}catch{toast(roomInvite||$('roomCode').textContent)}}
+$('copyRoom').onclick=copyInvite;
+$('shareRoom').onclick=async()=>{const url=roomInvite||makeInviteUrl($('roomCode').textContent);if(navigator.share){try{await navigator.share({title:'Тихий лес — пойдём вместе',text:'Заходи ко мне в комнату. Открой ссылку и нажми «Войти к другу».',url})}catch(e){if(e.name!=='AbortError')copyInvite()}}else await copyInvite()};
 function failNetwork(message){$('menuStatus').textContent=message;setStatus('Нет соединения','#d18d70');toast(message)}
 function attachConnection(c){if(connection&&connection!==c){c.close();return}connection=c;
- c.on('open',()=>{if(netRole==='host'){const n=c.metadata?.name||'Друг';createRemote(n);c.send({type:'welcome',name:playerName(),x:px,z:pz,yaw});setStatus('Ожидаем синхронизацию','#dfc17f')}else{c.send({type:'hello',name:playerName()});setStatus('Соединяемся…','#dfc17f')}});
+ let openTimer=setTimeout(()=>{if(!c.open){setStatus('Хозяин не отвечает','#d18d70');toast('Комната не найдена или хозяин вышел')}},18000);
+ c.on('open',()=>{clearTimeout(openTimer);if(netRole==='host'){const n=c.metadata?.name||'Друг';createRemote(n);c.send({type:'welcome',name:playerName(),x:px,z:pz,yaw});setStatus('Друг подключён','#8cc58c');toast('Друг подключился')}else{c.send({type:'hello',name:playerName()});setStatus('Соединяемся…','#dfc17f')}});
  c.on('data',packet=>{if(!packet||typeof packet!=='object')return;
   if(packet.type==='hello'&&netRole==='host'){createRemote(packet.name||'Друг');c.send({type:'welcome',name:playerName(),x:px,z:pz,yaw});setStatus('Друг подключён','#8cc58c');toast(`${remoteName} присоединился`)}
   else if(packet.type==='welcome'&&netRole==='guest'){createRemote(packet.name||'Хозяин');remoteTarget={x:packet.x||0,z:packet.z||0,yaw:packet.yaw||0};px=(packet.x||0)+2.4;pz=(packet.z||0)+1.4;setStatus('Вы вместе в лесу','#8cc58c');toast('Подключение установлено!')}
@@ -312,14 +317,18 @@ function attachConnection(c){if(connection&&connection!==c){c.close();return}con
 function makePeer(id){return new Promise((resolve,reject)=>{if(!window.Peer){reject(new Error('Не загрузилась библиотека PeerJS. Проверь интернет.'));return}let settled=false;const p=new window.Peer(id,{debug:1});const timeout=setTimeout(()=>{if(!settled){settled=true;p.destroy();reject(new Error('Сервис связи не ответил за 15 секунд'))}},15000);p.on('open',()=>{if(settled)return;settled=true;clearTimeout(timeout);resolve(p)});p.on('error',e=>{if(!settled){settled=true;clearTimeout(timeout);reject(e)}else{console.warn('PeerJS',e)}})})}
 $('solo').onclick=()=>{netRole='solo';setStatus('Одиночный режим');startWorld()};
 $('host').onclick=async()=>{netRole='host';$('host').disabled=true;$('menuStatus').textContent='Создаём комнату…';try{const id=makeRoomId();peer=await makePeer(id);peer.on('connection',c=>{if(connection){c.close();return}attachConnection(c)});showRoom(id);setStatus('Комната открыта','#dfc17f');$('menuStatus').textContent='Комната готова. Отправь другу код сверху.';startWorld();toast('Комната создана — отправь код другу')}catch(e){failNetwork('Не удалось создать комнату: '+(e.message||e));$('host').disabled=false}};
-$('join').onclick=async()=>{const id=$('roomInput').value.trim();if(!id){$('menuStatus').textContent='Сначала введи код комнаты друга.';return}netRole='guest';$('join').disabled=true;$('menuStatus').textContent='Подключаемся к комнате…';try{peer=await makePeer();peer.on('connection',attachConnection);connection=peer.connect(id,{reliable:false,metadata:{name:playerName()}});attachConnection(connection);setStatus('Ищем комнату…','#dfc17f');startWorld()}catch(e){failNetwork('Не удалось подключиться: '+(e.message||e));$('join').disabled=false}};
+function extractRoomId(value){const raw=value.trim();if(!raw)return '';try{const u=new URL(raw);return u.searchParams.get('room')||raw}catch{return raw.replace(/^room=/,'').trim()}}
+$('join').onclick=async()=>{const id=extractRoomId($('roomInput').value);if(!id){$('menuStatus').textContent='Вставь ссылку или код приглашения.';return}netRole='guest';$('join').disabled=true;$('menuStatus').textContent='Подключаемся к комнате…';try{peer=await makePeer();peer.on('connection',attachConnection);connection=peer.connect(id,{reliable:true,metadata:{name:playerName()}});attachConnection(connection);setStatus('Ищем комнату…','#dfc17f');startWorld()}catch(e){failNetwork('Не удалось подключиться: '+(e.message||e));$('join').disabled=false}};
+$('roomInput').addEventListener('input',()=>{const id=extractRoomId($('roomInput').value);$('join').textContent=id?'ВОЙТИ К ДРУГУ':'ПОДКЛЮЧИТЬСЯ'});
 $('roomInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
+const initialInvite=new URLSearchParams(location.search).get('room');
+if(initialInvite){$('roomInput').value=initialInvite;$('join').textContent='ВОЙТИ К ДРУГУ';$('inviteBanner').classList.add('visible');$('menuStatus').textContent='Ссылка приглашения распознана. Введи имя и нажми «Войти к другу».'};
 
 // ---------- Основной цикл ----------
 const clock=new THREE.Clock();let lastHud=0;
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),now=performance.now();
  let forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)+joyY;let strafe=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joyX;const mag=Math.hypot(forward,strafe);if(mag>1){forward/=mag;strafe/=mag}
- const moving=started&&mag>.05,sprinting=keys.shift||sprintTouch,speed=sprinting?6.2:3.35;
+ const moving=started&&mag>.05,sprinting=keys.shift||sprintTouch,speed=sprinting?6.3:4.0;
  if(moving){const nx=px+(Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*speed*dt,nz=pz+(-Math.cos(yaw)*forward+Math.sin(yaw)*strafe)*speed*dt;if(canStand(nx,pz))px=nx;if(canStand(px,nz))pz=nz;walkClock+=dt*(sprinting?13:9)}
  const bob=moving?Math.sin(walkClock)*.028:0;camera.position.set(px,terrain(px,pz)+1.72+bob,pz);camera.rotation.set(pitch,yaw,moving?Math.sin(walkClock*.5)*.006:0,'YXZ');arms.position.y=-.42+(moving?Math.sin(walkClock)*.018:0);
  if(remote&&remoteTarget){const a=1-Math.exp(-dt*11);remote.position.x=THREE.MathUtils.lerp(remote.position.x,remoteTarget.x,a);remote.position.z=THREE.MathUtils.lerp(remote.position.z,remoteTarget.z,a);remote.position.y=terrain(remote.position.x,remote.position.z);remote.rotation.y=remoteTarget.yaw}
@@ -330,7 +339,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  renderer.render(scene,camera);
 }
 updateChunks();camera.position.set(0,terrain(0,0)+1.72,0);animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,(innerWidth<760)?1.25:1.65))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.12:1.6))});
 addEventListener('beforeunload',()=>{try{connection?.close();peer?.destroy()}catch{}});
 </script>
 </body></html>
