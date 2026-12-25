@@ -149,14 +149,15 @@ import { RGBELoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
 // ---------- Рендер и атмосфера ----------
 const $=id=>document.getElementById(id);
 const MOBILE=matchMedia('(pointer:coarse)').matches||innerWidth<760;
+const LOW_SPEC=MOBILE&&((navigator.deviceMemory||4)<4||(navigator.hardwareConcurrency||4)<6);
 const scene=new THREE.Scene();
 const sky=new THREE.Color(0x899b91);scene.background=sky;scene.fog=new THREE.FogExp2(0x9aa99b,0.014);
 const camera=new THREE.PerspectiveCamera(MOBILE?70:76,innerWidth/innerHeight,.08,230);camera.rotation.order='YXZ';
-const renderer=new THREE.WebGLRenderer({antialias:!MOBILE,powerPreference:'high-performance',stencil:false,depth:true});
-renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.12:1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;renderer.shadowMap.enabled=!MOBILE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const renderer=new THREE.WebGLRenderer({antialias:!LOW_SPEC,powerPreference:'high-performance',stencil:false,depth:true});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?(LOW_SPEC?1:1.3):1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;renderer.shadowMap.enabled=!LOW_SPEC;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xc9d8d0,0x293329,1.15));
-const sun=new THREE.DirectionalLight(0xffe6bd,MOBILE?1.65:2.1);sun.position.set(-34,42,-20);sun.castShadow=!MOBILE;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.near=.5;sun.shadow.camera.far=145;sun.shadow.bias=-.00015;sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.normalBias=.035;scene.add(sun);scene.add(sun.target);
+const sun=new THREE.DirectionalLight(0xffe6bd,MOBILE?1.75:2.1);sun.position.set(-34,42,-20);sun.castShadow=!LOW_SPEC;sun.shadow.mapSize.set(MOBILE?512:1024,MOBILE?512:1024);sun.shadow.camera.near=.5;sun.shadow.camera.far=145;sun.shadow.bias=-.00015;sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.normalBias=.035;scene.add(sun);scene.add(sun.target);
 
 // Настоящая 360° HDR-панорама леса: дешёвый трюк для реалистичной дальней перспективы.
 // HDRI и PBR-карты — CC0 от Poly Haven; если CDN недоступен, остаётся процедурный fallback.
@@ -192,6 +193,9 @@ const barkRough=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Models/j
 const twigAlbedo=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_twig_diff_1k.jpg',1,true);
 const twigAlpha=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_twig_alpha_1k.jpg',1);
 const matTwigPhoto=new THREE.MeshStandardMaterial({map:twigAlbedo,alphaMap:twigAlpha,alphaTest:.34,side:THREE.DoubleSide,roughness:1});
+const broadLeafAlbedo=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_leaves_diff_1k.jpg',1,true);
+const broadLeafAlpha=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_leaves_alpha_1k.jpg',1);
+const matBroadLeafPhoto=new THREE.MeshStandardMaterial({map:broadLeafAlbedo,alphaMap:broadLeafAlpha,alphaTest:.32,side:THREE.DoubleSide,roughness:1});
 barkAlbedo.repeat.set(1,2.4);barkNormal.repeat.set(1,2.4);barkRough.repeat.set(1,2.4);
 matTrunk.map=barkAlbedo;matTrunk.normalMap=barkNormal;matTrunk.roughnessMap=barkRough;matTrunk.normalScale.set(.72,.72);matTrunk.needsUpdate=true;
 
@@ -204,7 +208,7 @@ const matTreeShadow=new THREE.MeshBasicMaterial({map:shadowTexture,transparent:t
 const shadowPlane=new THREE.PlaneGeometry(1,1);shadowPlane.rotateX(-Math.PI/2);
 
 const CHUNK=48,SEED=741923,activeChunks=new Map(),obstaclesByChunk=new Map();
-const shared={trunk:new THREE.CylinderGeometry(.17,.28,5.8,10,2),cone:new THREE.ConeGeometry(1,3,12,3),leaf:new THREE.IcosahedronGeometry(1.25,1),pineBunch:new THREE.IcosahedronGeometry(.52,1),broadBunch:new THREE.IcosahedronGeometry(.68,1),branchCard:new THREE.PlaneGeometry(1,1),bush:new THREE.DodecahedronGeometry(.55,0),grass:new THREE.ConeGeometry(.045,.5,4),rock:new THREE.DodecahedronGeometry(.5,0),shadow:shadowPlane};
+const shared={trunk:new THREE.CylinderGeometry(.17,.28,5.8,10,2),cone:new THREE.ConeGeometry(1,3,12,3),leaf:new THREE.IcosahedronGeometry(1.25,1),pineBunch:new THREE.IcosahedronGeometry(.52,1),broadBunch:new THREE.IcosahedronGeometry(.68,1),branchCard:new THREE.PlaneGeometry(1,1),leafCard:new THREE.PlaneGeometry(1,1),bush:new THREE.DodecahedronGeometry(.55,0),grass:new THREE.ConeGeometry(.045,.5,4),rock:new THREE.DodecahedronGeometry(.5,0),shadow:shadowPlane};
 function hash(x,z){let n=(Math.imul(x|0,374761393)+Math.imul(z|0,668265263)+SEED)|0;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295}
 function rngFor(cx,cz){let a=(Math.imul(cx+113,0x9e3779b1)^Math.imul(cz-71,0x85ebca6b)^SEED)>>>0;return ()=>{a+=0x6D2B79F5;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296}}
 function terrain(x,z){return Math.sin(x*.027)*.48+Math.cos(z*.031)*.42+Math.sin((x+z)*.018)*.35+Math.cos((x-z)*.044)*.14}
@@ -226,8 +230,9 @@ function makeChunk(cx,cz){
  const pineBunches=instanced(group,shared.pineBunch,matPineBunch,pines.length*7);
  const pineCards=instanced(group,shared.branchCard,matTwigPhoto,pines.length*6);
  const broadBunches=instanced(group,shared.broadBunch,matBroadBunch,broad.length*5);
+ const broadCards=instanced(group,shared.leafCard,matBroadLeafPhoto,broad.length*8);
  const treeShadows=instanced(group,shared.shadow,matTreeShadow,trees.length);
- let ti=0,pi=0,bi=0,ni=0,li=0,si=0,ci=0;
+ let ti=0,pi=0,bi=0,ni=0,li=0,si=0,ci=0,leafI=0;
  for(const t of trees){const base=terrain(t.wx,t.wz),w=t.w,h=t.h;setInstance(trunk,ti++,t.x,base+h*.48,t.z,w,h/5.8,w,t.rot);
   setInstance(treeShadows,si++,t.x,base+.018,t.z,h*.76,h*.48,1,t.rot);
   if(t.type==='pine'){
@@ -244,17 +249,20 @@ function makeChunk(cx,cz){
    setInstance(b1,bi,t.x,base+h*.72,t.z,h*.22,h*.22,h*.22,t.rot);
    setInstance(b2,bi,t.x+h*.12,base+h*.80,t.z-h*.08,h*.15,h*.16,h*.15,t.rot);
    for(let j=0;j<5;j++){const angle=t.rot+j*2.399963,level=.59+(j%3)*.10,rad=h*(.12+(j%2)*.07),sz=.28+hash(Math.round(t.wx*5+j),Math.round(t.wz*7+j))* .13;
-    setInstance(broadBunches,li++,t.x+Math.cos(angle)*rad,base+h*level,t.z+Math.sin(angle)*rad,sz*1.2,sz,sz,angle)}bi++;
+    setInstance(broadBunches,li++,t.x+Math.cos(angle)*rad,base+h*level,t.z+Math.sin(angle)*rad,sz*1.2,sz,sz,angle)}
+   // Фотографические листья на нескольких плоскостях создают естественный рваный контур кроны.
+   for(let j=0;j<8;j++){const angle=t.rot+j*2.399963,level=.65+(j%4)*.055,rad=h*(.115+(j%3)*.035),scale=.8+hash(Math.round(t.wx*11+j),Math.round(t.wz*13+j))*.35;
+    setInstance(broadCards,leafI++,t.x+Math.cos(angle)*rad,base+h*level,t.z+Math.sin(angle)*rad,h*.28*scale,h*.22*scale,1,angle)}bi++;
   }
  }
- for(const m of [trunk,low,mid,top,b1,b2,pineBunches,broadBunches,pineCards,treeShadows])if(m){m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();if(m===trunk)m.castShadow=true;}
+ for(const m of [trunk,low,mid,top,b1,b2,pineBunches,broadBunches,pineCards,broadCards,treeShadows])if(m){m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();if(m===trunk)m.castShadow=true;}
  // Молодой кустарник и трава — отдельные инстансы, а не тысячи объектов.
  const bushCount=MOBILE?30:52;const bushes=instanced(group,shared.bush,matBush,bushCount);for(let i=0;i<bushCount;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.45+rand()*.9;setInstance(bushes,i,wx,terrain(wx,wz)+.2,wz,s,s*.8,s,rand()*6.28)}bushes.instanceMatrix.needsUpdate=true;
  const grassCount=MOBILE?86:155;const grasses=instanced(group,shared.grass,matGrass,grassCount);for(let i=0;i<grassCount;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.65+rand()*1.1;setInstance(grasses,i,wx,terrain(wx,wz)+s*.2,wz,s,s,s,rand()*6.28)}grasses.instanceMatrix.needsUpdate=true;
  const rocks=instanced(group,shared.rock,matRock,9);for(let i=0;i<9;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.25+rand()*.55;setInstance(rocks,i,wx,terrain(wx,wz)+s*.45,wz,s*1.2,s*.8,s,rand()*6.28);obstacles.push({x:wx,z:wz,r:s*.8})}rocks.instanceMatrix.needsUpdate=true;rocks.castShadow=true;
  activeChunks.set(key,group);obstaclesByChunk.set(key,obstacles);
 }
-function updateChunks(){const cx=Math.floor(px/CHUNK),cz=Math.floor(pz/CHUNK),radius=MOBILE?1:2;for(let x=cx-radius;x<=cx+radius;x++)for(let z=cz-radius;z<=cz+radius;z++){const k=`${x},${z}`;if(!activeChunks.has(k))makeChunk(x,z)}for(const [k,g] of activeChunks){const [x,z]=k.split(',').map(Number);if(Math.abs(x-cx)>radius||Math.abs(z-cz)>radius){scene.remove(g);g.traverse(o=>{if(o.geometry&&o.geometry!==shared.trunk&&o.geometry!==shared.cone&&o.geometry!==shared.leaf&&o.geometry!==shared.bush&&o.geometry!==shared.grass&&o.geometry!==shared.rock&&o.geometry!==shared.shadow&&o.geometry!==shared.branchCard)o.geometry.dispose()});activeChunks.delete(k);obstaclesByChunk.delete(k)}}$('coords').textContent=`ЧАНК ${cx} : ${cz}`}
+function updateChunks(){const cx=Math.floor(px/CHUNK),cz=Math.floor(pz/CHUNK),radius=MOBILE?1:2;for(let x=cx-radius;x<=cx+radius;x++)for(let z=cz-radius;z<=cz+radius;z++){const k=`${x},${z}`;if(!activeChunks.has(k))makeChunk(x,z)}for(const [k,g] of activeChunks){const [x,z]=k.split(',').map(Number);if(Math.abs(x-cx)>radius||Math.abs(z-cz)>radius){scene.remove(g);g.traverse(o=>{if(o.geometry&&o.geometry!==shared.trunk&&o.geometry!==shared.cone&&o.geometry!==shared.leaf&&o.geometry!==shared.bush&&o.geometry!==shared.grass&&o.geometry!==shared.rock&&o.geometry!==shared.shadow&&o.geometry!==shared.branchCard&&o.geometry!==shared.leafCard)o.geometry.dispose()});activeChunks.delete(k);obstaclesByChunk.delete(k)}}$('coords').textContent=`ЧАНК ${cx} : ${cz}`}
 
 // Костёр — узнаваемый ориентир в начале мира.
 const campfire=new THREE.Group();scene.add(campfire);campfire.position.set(0,terrain(0,0),0);
@@ -300,7 +308,7 @@ function startWorld(){started=true;$('menu').style.display='none';$('stickBase')
 function makeRoomId(){return 'forest'+Math.random().toString(36).slice(2,9)+Math.random().toString(36).slice(2,4)}
 function makeInviteUrl(id){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',id);return u.href}
 function showRoom(id){roomInvite=makeInviteUrl(id);$('roomBox').style.display='block';$('roomCode').textContent=roomInvite}
-async function copyInvite(){try{await navigator.clipboard.writeText(roomInvite||$('roomCode').textContent);toast('Ссылка-приглашение скопирована')}catch{toast(roomInvite||$('roomCode').textContent)}}
+async function copyInvite(){const value=roomInvite||$('roomCode').textContent;try{await navigator.clipboard.writeText(value);toast('Ссылка-приглашение скопирована')}catch{window.prompt('Скопируй ссылку и отправь другу:',value)}}
 $('copyRoom').onclick=copyInvite;
 $('shareRoom').onclick=async()=>{const url=roomInvite||makeInviteUrl($('roomCode').textContent);if(navigator.share){try{await navigator.share({title:'Тихий лес — пойдём вместе',text:'Заходи ко мне в комнату. Открой ссылку и нажми «Войти к другу».',url})}catch(e){if(e.name!=='AbortError')copyInvite()}}else await copyInvite()};
 function failNetwork(message){$('menuStatus').textContent=message;setStatus('Нет соединения','#d18d70');toast(message)}
@@ -339,7 +347,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  renderer.render(scene,camera);
 }
 updateChunks();camera.position.set(0,terrain(0,0)+1.72,0);animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.12:1.6))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?(LOW_SPEC?1:1.3):1.6))});
 addEventListener('beforeunload',()=>{try{connection?.close();peer?.destroy()}catch{}});
 </script>
 </body></html>
