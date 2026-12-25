@@ -65,33 +65,68 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
   <div class="actions"><button class="btn secondary" id="host">СОЗДАТЬ КОМНАТУ</button><button class="btn secondary" id="join">ПОДКЛЮЧИТЬСЯ</button></div>
   <label class="fieldLabel" for="roomInput">Код комнаты друга</label><input id="roomInput" maxlength="40" placeholder="Например: forest8k2m4p">
   <div id="menuStatus">Для онлайна оба откройте эту страницу. Один создаёт комнату и отправляет код второму.</div>
-  <div id="fineprint">Онлайн работает напрямую между браузерами через WebRTC. Бесплатный сервис нужен только для знакомства игроков; выделенный игровой сервер не арендуется.</div>
+  <div id="fineprint">Онлайн работает напрямую между браузерами через WebRTC. Фотореалистичные HDRI и PBR-фототекстуры: Poly Haven (CC0).</div>
 </div></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { RGBELoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/RGBELoader.js';
 
 // ---------- Рендер и атмосфера ----------
 const $=id=>document.getElementById(id);
 const scene=new THREE.Scene();
-const sky=new THREE.Color(0x899b91);scene.background=sky;scene.fog=new THREE.FogExp2(0x899b91,0.0125);
+const sky=new THREE.Color(0x899b91);scene.background=sky;scene.fog=new THREE.FogExp2(0x9aa99b,0.014);
 const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.08,230);camera.rotation.order='YXZ';
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,(innerWidth<760)?1.25:1.65));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.13;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,(innerWidth<760)?1.25:1.65));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xc9d8d0,0x293329,1.15));
-const sun=new THREE.DirectionalLight(0xffe6bd,2.1);sun.position.set(-34,42,-20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.normalBias=.035;scene.add(sun);scene.add(sun.target);
+const sun=new THREE.DirectionalLight(0xffe6bd,2.1);sun.position.set(-34,42,-20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.near=.5;sun.shadow.camera.far=145;sun.shadow.bias=-.00015;sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.normalBias=.035;scene.add(sun);scene.add(sun.target);
 
-const matGround=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1});
-const matTrunk=new THREE.MeshStandardMaterial({color:0x594532,roughness:1});
-const matPine=new THREE.MeshStandardMaterial({color:0x294638,roughness:1,flatShading:true});
-const matPineLight=new THREE.MeshStandardMaterial({color:0x3c5a43,roughness:1,flatShading:true});
-const matLeaf=new THREE.MeshStandardMaterial({color:0x496449,roughness:1,flatShading:true});
-const matBush=new THREE.MeshStandardMaterial({color:0x455b3d,roughness:1,flatShading:true});
-const matGrass=new THREE.MeshStandardMaterial({color:0x718052,roughness:1,side:THREE.DoubleSide});
-const matRock=new THREE.MeshStandardMaterial({color:0x73796f,roughness:1});
+// Настоящая 360° HDR-панорама леса: дешёвый трюк для реалистичной дальней перспективы.
+// HDRI и PBR-карты — CC0 от Poly Haven; если CDN недоступен, остаётся процедурный fallback.
+const pmrem=new THREE.PMREMGenerator(renderer);pmrem.compileEquirectangularShader();
+new RGBELoader().setDataType(THREE.HalfFloatType).load(
+ 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/misty_pines_1k.hdr',
+ texture=>{texture.mapping=THREE.EquirectangularReflectionMapping;scene.background=texture;scene.environment=pmrem.fromEquirectangular(texture).texture;scene.environmentIntensity=.72;scene.backgroundIntensity=.9;pmrem.dispose();},
+ undefined,
+ error=>{console.warn('HDR forest panorama unavailable; using fallback sky.',error);pmrem.dispose();}
+);
+
+const matGround=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
+const matTrunk=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
+const matPine=new THREE.MeshStandardMaterial({color:0x20382a,roughness:1});
+const matPineLight=new THREE.MeshStandardMaterial({color:0x304a32,roughness:1});
+const matLeaf=new THREE.MeshStandardMaterial({color:0x354a30,roughness:1});
+const matBush=new THREE.MeshStandardMaterial({color:0x3a4b31,roughness:1});
+const matGrass=new THREE.MeshStandardMaterial({color:0x586849,roughness:1,side:THREE.DoubleSide});
+const matRock=new THREE.MeshStandardMaterial({color:0x62675f,roughness:1});
+const matPineBunch=new THREE.MeshStandardMaterial({color:0x294331,roughness:1});
+const matBroadBunch=new THREE.MeshStandardMaterial({color:0x40583a,roughness:1});
+
+// PBR-фототекстуры: листва/хвоя на земле и настоящая кора с normal map.
+const texLoader=new THREE.TextureLoader();texLoader.setCrossOrigin('anonymous');
+function surfaceTexture(url,repeat,colorMap=false){const t=texLoader.load(url,undefined,undefined,e=>console.warn('Texture failed:',url,e));t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeat,repeat);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());if(colorMap)t.colorSpace=THREE.SRGBColorSpace;return t}
+const groundAlbedo=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_diff_1k.jpg',14,true);
+const groundNormal=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_nor_gl_1k.jpg',14);
+const groundRough=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_rough_1k.jpg',14);
+matGround.map=groundAlbedo;matGround.normalMap=groundNormal;matGround.roughnessMap=groundRough;matGround.normalScale.set(.62,.62);matGround.needsUpdate=true;
+const barkAlbedo=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_bark_diff_1k.jpg',1,true);
+const barkNormal=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_bark_nor_gl_1k.jpg',1);
+const barkRough=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_bark_arm_1k.jpg',1);
+barkAlbedo.repeat.set(1,2.4);barkNormal.repeat.set(1,2.4);barkRough.repeat.set(1,2.4);
+matTrunk.map=barkAlbedo;matTrunk.normalMap=barkNormal;matTrunk.roughnessMap=barkRough;matTrunk.normalScale.set(.72,.72);matTrunk.needsUpdate=true;
+
+// Мягкие контактные тени под стволами убирают ощущение «деревьев, поставленных на плоскость».
+const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;
+const shadowCtx=shadowCanvas.getContext('2d');const shadowGrad=shadowCtx.createRadialGradient(64,64,5,64,64,62);
+shadowGrad.addColorStop(0,'rgba(8,13,8,.42)');shadowGrad.addColorStop(.38,'rgba(8,13,8,.22)');shadowGrad.addColorStop(1,'rgba(8,13,8,0)');shadowCtx.fillStyle=shadowGrad;shadowCtx.fillRect(0,0,128,128);
+const shadowTexture=new THREE.CanvasTexture(shadowCanvas);shadowTexture.colorSpace=THREE.SRGBColorSpace;
+const matTreeShadow=new THREE.MeshBasicMaterial({map:shadowTexture,transparent:true,depthWrite:false,color:0x78826d,polygonOffset:true,polygonOffsetFactor:-2,side:THREE.DoubleSide});
+const shadowPlane=new THREE.PlaneGeometry(1,1);shadowPlane.rotateX(-Math.PI/2);
+
 const CHUNK=48,SEED=741923,activeChunks=new Map(),obstaclesByChunk=new Map();
-const shared={trunk:new THREE.CylinderGeometry(.17,.28,5.8,7),cone:new THREE.ConeGeometry(1,3,7,2),leaf:new THREE.IcosahedronGeometry(1.25,1),bush:new THREE.DodecahedronGeometry(.55,0),grass:new THREE.ConeGeometry(.045,.5,4),rock:new THREE.DodecahedronGeometry(.5,0)};
+const shared={trunk:new THREE.CylinderGeometry(.17,.28,5.8,10,2),cone:new THREE.ConeGeometry(1,3,12,3),leaf:new THREE.IcosahedronGeometry(1.25,1),pineBunch:new THREE.IcosahedronGeometry(.52,1),broadBunch:new THREE.IcosahedronGeometry(.68,1),bush:new THREE.DodecahedronGeometry(.55,0),grass:new THREE.ConeGeometry(.045,.5,4),rock:new THREE.DodecahedronGeometry(.5,0),shadow:shadowPlane};
 function hash(x,z){let n=(Math.imul(x|0,374761393)+Math.imul(z|0,668265263)+SEED)|0;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295}
 function rngFor(cx,cz){let a=(Math.imul(cx+113,0x9e3779b1)^Math.imul(cz-71,0x85ebca6b)^SEED)>>>0;return ()=>{a+=0x6D2B79F5;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296}}
 function terrain(x,z){return Math.sin(x*.027)*.48+Math.cos(z*.031)*.42+Math.sin((x+z)*.018)*.35+Math.cos((x-z)*.044)*.14}
@@ -99,32 +134,41 @@ function instanced(parent,geometry,material,count){if(!count)return null;const m
 const dummy=new THREE.Object3D();
 function setInstance(mesh,i,x,y,z,sx,sy,sz,rot=0,color=null){dummy.position.set(x,y,z);dummy.rotation.set(0,rot,0);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(color&&mesh.setColorAt)mesh.setColorAt(i,color)}
 function makeGround(cx,cz,group){
- const g=new THREE.PlaneGeometry(CHUNK,CHUNK,28,28);g.rotateX(-Math.PI/2);const p=g.attributes.position;const colors=[];const wx0=cx*CHUNK+CHUNK/2,wz0=cz*CHUNK+CHUNK/2;
- for(let i=0;i<p.count;i++){const wx=wx0+p.getX(i),wz=wz0+p.getZ(i),h=terrain(wx,wz);p.setY(i,h);const v=.88+hash(Math.floor(wx*1.2),Math.floor(wz*1.2))*.18;colors.push(.30*v,.39*v,.27*v)}
- g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();const mesh=new THREE.Mesh(g,matGround);mesh.position.set(wx0,0,wz0);mesh.receiveShadow=true;group.add(mesh);
+ const g=new THREE.PlaneGeometry(CHUNK,CHUNK,28,28);g.rotateX(-Math.PI/2);const p=g.attributes.position;const wx0=cx*CHUNK+CHUNK/2,wz0=cz*CHUNK+CHUNK/2;
+ for(let i=0;i<p.count;i++){const wx=wx0+p.getX(i),wz=wz0+p.getZ(i);p.setY(i,terrain(wx,wz))}
+ g.computeVertexNormals();const mesh=new THREE.Mesh(g,matGround);mesh.position.set(wx0,0,wz0);mesh.receiveShadow=true;group.add(mesh);
 }
 function makeChunk(cx,cz){
  const key=`${cx},${cz}`,group=new THREE.Group(),rand=rngFor(cx,cz),obstacles=[];group.name=key;scene.add(group);makeGround(cx,cz,group);
- const trees=[];for(let i=0;i<25;i++){const x=(rand()-.5)*(CHUNK-7),z=(rand()-.5)*(CHUNK-7),wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z;if(Math.hypot(wx,wz)<10.5)continue;const h=6.2+rand()*5.4,type=rand()<.72?'pine':'broad';trees.push({x:wx,z:wz,wx,wz,h,type,rot:rand()*Math.PI*2,w:.75+rand()*.45});obstacles.push({x:wx,z:wz,r:type==='pine'?.62:.72})}
+ const trees=[];for(let i=0;i<33;i++){const x=(rand()-.5)*(CHUNK-7),z=(rand()-.5)*(CHUNK-7),wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z;if(Math.hypot(wx,wz)<10.5)continue;const h=6.2+rand()*5.4,type=rand()<.72?'pine':'broad';trees.push({x:wx,z:wz,wx,wz,h,type,rot:rand()*Math.PI*2,w:.75+rand()*.45});obstacles.push({x:wx,z:wz,r:type==='pine'?.62:.72})}
  const trunk=instanced(group,shared.trunk,matTrunk,trees.length);
  const pines=trees.filter(t=>t.type==='pine'),broad=trees.filter(t=>t.type==='broad');
  const low=instanced(group,shared.cone,matPine,pines.length),mid=instanced(group,shared.cone,matPineLight,pines.length),top=instanced(group,shared.cone,matPine,pines.length);
  const b1=instanced(group,shared.leaf,matLeaf,broad.length),b2=instanced(group,shared.leaf,matPineLight,broad.length);
- let ti=0,pi=0,bi=0;
+ const pineBunches=instanced(group,shared.pineBunch,matPineBunch,pines.length*7);
+ const broadBunches=instanced(group,shared.broadBunch,matBroadBunch,broad.length*5);
+ const treeShadows=instanced(group,shared.shadow,matTreeShadow,trees.length);
+ let ti=0,pi=0,bi=0,ni=0,li=0,si=0;
  for(const t of trees){const base=terrain(t.wx,t.wz),w=t.w,h=t.h;setInstance(trunk,ti++,t.x,base+h*.48,t.z,w,h/5.8,w,t.rot);
+  setInstance(treeShadows,si++,t.x,base+.018,t.z,h*.76,h*.48,1,t.rot);
   if(t.type==='pine'){
    setInstance(low,pi,t.x,base+h*.53,t.z,h*.245,h*.49/3,h*.245,t.rot);
    setInstance(mid,pi,t.x,base+h*.70,t.z,h*.188,h*.42/3,h*.188,t.rot);
-   setInstance(top,pi,t.x,base+h*.85,t.z,h*.13,h*.34/3,h*.13,t.rot);pi++;
+   setInstance(top,pi,t.x,base+h*.85,t.z,h*.13,h*.34/3,h*.13,t.rot);
+   // Неровные объёмы хвои ломают идеальный конусный силуэт.
+   for(let j=0;j<7;j++){const level=.43+j*.067,angle=t.rot+j*2.399963,rad=h*(.18-(level-.43)*.13),sz=.24+hash(Math.round(t.wx*7+j),Math.round(t.wz*9))* .15;
+    setInstance(pineBunches,ni++,t.x+Math.cos(angle)*rad,base+h*level,t.z+Math.sin(angle)*rad,sz*1.25,sz*.78,sz*.92,angle)}pi++;
   }else{
    setInstance(b1,bi,t.x,base+h*.72,t.z,h*.22,h*.22,h*.22,t.rot);
-   setInstance(b2,bi,t.x+h*.12,base+h*.80,t.z-h*.08,h*.15,h*.16,h*.15,t.rot);bi++;
+   setInstance(b2,bi,t.x+h*.12,base+h*.80,t.z-h*.08,h*.15,h*.16,h*.15,t.rot);
+   for(let j=0;j<5;j++){const angle=t.rot+j*2.399963,level=.59+(j%3)*.10,rad=h*(.12+(j%2)*.07),sz=.28+hash(Math.round(t.wx*5+j),Math.round(t.wz*7+j))* .13;
+    setInstance(broadBunches,li++,t.x+Math.cos(angle)*rad,base+h*level,t.z+Math.sin(angle)*rad,sz*1.2,sz,sz,angle)}bi++;
   }
  }
- for(const m of [trunk,low,mid,top,b1,b2])if(m){m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();if(m===trunk)m.castShadow=true}
+ for(const m of [trunk,low,mid,top,b1,b2,pineBunches,broadBunches,treeShadows])if(m){m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();if(m===trunk)m.castShadow=true;}
  // Молодой кустарник и трава — отдельные инстансы, а не тысячи объектов.
- const bushes=instanced(group,shared.bush,matBush,42);for(let i=0;i<42;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.45+rand()*.9;setInstance(bushes,i,wx,terrain(wx,wz)+.2,wz,s,s*.8,s,rand()*6.28)}bushes.instanceMatrix.needsUpdate=true;
- const grasses=instanced(group,shared.grass,matGrass,125);for(let i=0;i<125;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.65+rand()*1.1;setInstance(grasses,i,wx,terrain(wx,wz)+s*.2,wz,s,s,s,rand()*6.28)}grasses.instanceMatrix.needsUpdate=true;
+ const bushes=instanced(group,shared.bush,matBush,52);for(let i=0;i<52;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.45+rand()*.9;setInstance(bushes,i,wx,terrain(wx,wz)+.2,wz,s,s*.8,s,rand()*6.28)}bushes.instanceMatrix.needsUpdate=true;
+ const grasses=instanced(group,shared.grass,matGrass,155);for(let i=0;i<155;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.65+rand()*1.1;setInstance(grasses,i,wx,terrain(wx,wz)+s*.2,wz,s,s,s,rand()*6.28)}grasses.instanceMatrix.needsUpdate=true;
  const rocks=instanced(group,shared.rock,matRock,9);for(let i=0;i<9;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.25+rand()*.55;setInstance(rocks,i,wx,terrain(wx,wz)+s*.45,wz,s*1.2,s*.8,s,rand()*6.28);obstacles.push({x:wx,z:wz,r:s*.8})}rocks.instanceMatrix.needsUpdate=true;rocks.castShadow=true;
  activeChunks.set(key,group);obstaclesByChunk.set(key,obstacles);
 }
