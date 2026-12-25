@@ -148,7 +148,8 @@ function makeChunk(cx,cz){
  const pines=trees.filter(t=>t.type==='pine'),broad=trees.filter(t=>t.type==='broad');
  const low=instanced(group,shared.cone,matPine,pines.length),mid=instanced(group,shared.cone,matPineLight,pines.length),top=instanced(group,shared.cone,matPine,pines.length);
  const b1=instanced(group,shared.leaf,matLeaf,broad.length),b2=instanced(group,shared.leaf,matPineLight,broad.length);
- const pineBunches=instanced(group,shared.pineBunch,matPineBunch,pines.length*7);\n const pineCards=instanced(group,shared.branchCard,matTwigPhoto,pines.length*6);
+ const pineBunches=instanced(group,shared.pineBunch,matPineBunch,pines.length*7);
+ const pineCards=instanced(group,shared.branchCard,matTwigPhoto,pines.length*6);
  const broadBunches=instanced(group,shared.broadBunch,matBroadBunch,broad.length*5);
  const treeShadows=instanced(group,shared.shadow,matTreeShadow,trees.length);
  let ti=0,pi=0,bi=0,ni=0,li=0,si=0,ci=0;
