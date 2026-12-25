@@ -372,7 +372,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  renderer.render(scene,camera);
 }
 updateChunks();camera.position.set(0,terrain(0,0)+1.72,0);animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?(LOW_SPEC?1:1.3):1.6))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?(LOW_SPEC?1.08:1.5):1.75))});
 addEventListener('beforeunload',()=>{savePlayerState(true);try{connection?.close();peer?.destroy()}catch{}});
  addEventListener('pagehide',()=>savePlayerState(true));
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')savePlayerState(true)});
