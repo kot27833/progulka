@@ -40,6 +40,65 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
 @media (pointer:coarse),(max-width:760px){#stickBase,#sprint,#camp{display:block}#bottomHint{display:none}#desktopHint{display:none}#readout{font-size:10px;min-width:110px;padding:8px 10px}#netBox{top:calc(env(safe-area-inset-top) + 13px)}#roomBox{top:calc(env(safe-area-inset-top) + 53px)}}
 @media (pointer:fine) and (min-width:761px){#desktopHint{display:block;position:absolute;left:50%;bottom:18px;transform:translateX(-50%);font-size:10px;color:#e2e8d8a8;letter-spacing:.07em;text-shadow:0 2px 6px #000;white-space:nowrap}#lookZone{display:none}}
 @media (max-height:520px){#menuCard{padding:18px 22px}#subtitle{margin-bottom:10px}#menuCard h1{font-size:34px}.fieldLabel{margin:8px 0 5px}input{padding:9px 11px}.actions{margin-top:8px}}
+
+/* Refined mobile controls + cinematic front end */
+#menu{padding:clamp(10px,2.4vw,28px);overflow-y:auto;align-items:center;background:linear-gradient(90deg,rgba(3,9,6,.47),rgba(3,8,6,.72));backdrop-filter:blur(1.5px);-webkit-backdrop-filter:blur(1.5px)}
+#menuCard{width:min(1040px,100%);min-height:min(650px,calc(100dvh - 34px));display:grid;grid-template-columns:1.08fr .92fr;gap:0;padding:0;border:1px solid rgba(226,220,190,.22);border-radius:27px;overflow:hidden;background:rgba(8,16,12,.89);box-shadow:0 36px 100px rgba(0,0,0,.62),inset 0 1px rgba(255,255,255,.07);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+.menu-left{position:relative;display:flex;flex-direction:column;justify-content:space-between;min-width:0;padding:clamp(28px,5.2vw,58px);overflow:hidden;background:linear-gradient(145deg,rgba(28,48,34,.45),rgba(8,17,12,.2) 42%,rgba(5,12,8,.76));border-right:1px solid rgba(255,255,255,.1)}
+.menu-left:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 70% 22%,rgba(195,180,132,.12),transparent 40%),linear-gradient(0deg,rgba(4,10,7,.38),transparent 55%)}
+.menu-left>*{position:relative;z-index:1}
+.menu-brand{display:flex;align-items:center;gap:11px;color:#e8e4d3;font-size:10px;font-weight:750;letter-spacing:.2em}
+.brand-mark{display:grid;place-items:center;width:27px;height:27px;border:1px solid #d6bd8b88;border-radius:50%;color:#dfc795;font-size:16px}
+.brand-divider{height:1px;width:28px;background:#d9ca9a55;margin-left:4px}.brand-sub{color:#9eaa99;font-size:9px;letter-spacing:.16em}
+.menu-hero{margin:55px 0 45px}.menu-eyebrow{display:flex;align-items:center;gap:10px;color:#b8c2ad;font-size:9px;letter-spacing:.18em;font-weight:700}.eyebrow-line{width:24px;height:1px;background:#d4bd8c}
+#menuCard h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(66px,9vw,112px);line-height:.84;letter-spacing:-.075em;font-weight:400;margin:24px 0 22px;color:#f0edde}
+#menuCard h1 em{font-style:italic;color:#d9c18e}
+#menuCard #subtitle{max-width:330px;margin:0;color:#bdc8b7;font-size:13px;line-height:1.75;letter-spacing:.01em}
+.menu-foot{display:flex;align-items:center;gap:13px;color:#d9c899;font-size:10px;letter-spacing:.06em}.menu-foot b{display:block;color:#a9b5a4;font-weight:500;font-size:8px;letter-spacing:.13em;margin-top:3px}.menu-foot i{width:1px;height:23px;background:#ffffff25}
+.menu-right{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:clamp(25px,4vw,44px);background:linear-gradient(155deg,rgba(12,21,15,.9),rgba(7,14,10,.98))}
+.panel-topline{display:flex;justify-content:space-between;align-items:center;padding-bottom:18px;border-bottom:1px solid #ffffff19;color:#d8d1b8;font-size:10px;letter-spacing:.16em;font-weight:750}.panel-index{font-size:9px;color:#809080;letter-spacing:.12em}
+#menuCard .fieldLabel{display:block;margin:19px 0 8px;color:#9eac9d;font-size:9px;letter-spacing:.16em}
+#menuCard input{width:100%;height:47px;border:1px solid #ffffff20;border-radius:9px;background:rgba(1,7,4,.48);padding:0 14px;color:#f3f0e5;font-size:13px;outline:none}
+#menuCard input::placeholder{color:#6f7d70}#menuCard input:focus{border-color:#c3b080;box-shadow:0 0 0 3px #c3b08019}
+#menuCard .btn{min-height:48px;border-radius:9px;padding:0 15px;font-size:10px;letter-spacing:.075em;display:flex;align-items:center;justify-content:space-between;gap:10px;transition:background .18s,border-color .18s,transform .18s}
+#menuCard .btn:active{transform:translateY(1px)}#menuCard .menu-main-btn{margin-top:13px;background:linear-gradient(135deg,#e1cea0,#c2a876);color:#182119;border:1px solid #f2dfb3;box-shadow:0 7px 25px #0004}
+#menuCard .menu-host-btn{margin-top:9px;background:rgba(42,61,45,.64);color:#e8eadf;border:1px solid #92a28c45}
+#menuCard .menu-join-btn{margin-top:9px;background:rgba(21,34,25,.78);color:#e8eadf;border:1px solid #aeb89b55}
+#menuCard .btn-arrow{font-size:16px;opacity:.8}.host-icon{font-size:19px;color:#d9c18e;line-height:0}
+.menu-or{display:flex;align-items:center;gap:11px;margin:22px 0 0;color:#758476;font-size:8px;letter-spacing:.15em;white-space:nowrap}.menu-or span{height:1px;flex:1;background:#ffffff17}.menu-or b{font-weight:600}
+#menuCard #menuStatus{min-height:28px;margin-top:14px;color:#bdc8b7;font-size:10px;line-height:1.55}
+#menuCard #fineprint{margin-top:9px;padding-top:10px;border-top:1px solid #ffffff13;color:#728074;font-size:9px;line-height:1.55}
+#inviteBanner{display:none;align-items:center;gap:9px;margin-top:10px;padding:10px 11px;border-radius:9px;border:1px solid #d9c18e55;background:#d9c18e12;color:#e8d6a8;font-size:10px;line-height:1.4}#inviteBanner.visible{display:flex}.invite-icon{font-size:16px}
+#moveZone,#lookZone{position:fixed;z-index:2;top:0;bottom:0;width:50%;touch-action:none;-webkit-tap-highlight-color:transparent}#moveZone{left:0;right:auto}#lookZone{right:0;left:auto}
+#stickBase{position:fixed;z-index:6;left:50%;top:50%;bottom:auto;width:132px;height:132px;margin:0;transform:translate(-50%,-50%);border-radius:50%;border:1px solid rgba(239,235,215,.48);background:radial-gradient(circle at 42% 34%,rgba(220,230,204,.16),rgba(8,15,11,.54) 72%);box-shadow:inset 0 0 26px #0007,0 8px 26px #0005;touch-action:none;pointer-events:none;display:none;opacity:0;transition:opacity .12s}
+#stickBase.active{display:block;opacity:1}.stick-ring{position:absolute;inset:13px;border:1px dashed rgba(240,239,220,.22);border-radius:50%}
+#stickKnob{left:50%;top:50%;width:51px;height:51px;border:1px solid rgba(255,255,255,.6);background:linear-gradient(145deg,rgba(220,226,207,.9),rgba(108,126,105,.84));box-shadow:0 6px 18px #0008,inset 0 1px 5px #fff8}
+#sprint{position:fixed;z-index:7;right:20px;bottom:calc(env(safe-area-inset-bottom) + 24px);width:76px;height:76px;border:1px solid #e6dfc58c;border-radius:50%;background:radial-gradient(circle at 35% 25%,#66765b,#202e23 72%);box-shadow:0 7px 23px #0008,inset 0 1px #ffffff42;color:#f5efdf;font-size:10px;letter-spacing:.1em;font-weight:800}
+#camp{position:fixed;z-index:7;right:29px;bottom:calc(env(safe-area-inset-bottom) + 112px);min-width:58px;min-height:40px;border:1px solid #d7c18e7a;background:#19261ddd;color:#e7d4a9;border-radius:22px;padding:9px 13px;font-size:9px;letter-spacing:.08em;box-shadow:0 5px 16px #0006}
+#centerMark{opacity:.42}#readout{background:rgba(9,17,13,.62);border-color:#ffffff20}#netBox{background:rgba(9,17,13,.68);border-color:#ffffff20}
+#roomBox{top:calc(env(safe-area-inset-top) + 55px);right:12px;min-width:196px;max-width:min(310px,calc(100vw - 24px));padding:10px 11px;border-radius:12px;pointer-events:auto;background:rgba(8,16,11,.78)}
+.room-overline{font-size:8px;letter-spacing:.14em;color:#aebaa7}#roomCode{font-size:10px;letter-spacing:.04em;color:#f2ecd9;margin:6px 0 8px;max-width:270px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room-actions{display:grid;grid-template-columns:1fr auto;gap:6px}#roomBox .btn{font-size:8px;min-height:32px;padding:0 10px;letter-spacing:.05em}
+#toast{z-index:12}
+@media (pointer:coarse),(max-width:760px){
+ #menu{padding:10px;align-items:center}#menuCard{width:min(500px,100%);min-height:0;max-height:calc(100dvh - 20px);grid-template-columns:1fr;border-radius:20px;overflow-y:auto}
+ .menu-left{min-height:210px;padding:22px 23px 17px;border-right:0;border-bottom:1px solid #ffffff19}.menu-brand{font-size:9px}.brand-mark{width:23px;height:23px}
+ .menu-hero{margin:22px 0 0}.menu-eyebrow{font-size:8px}#menuCard h1{font-size:clamp(58px,15vw,78px);margin:14px 0 11px}
+ #menuCard #subtitle{font-size:11px;line-height:1.45;max-width:300px}.menu-foot{display:none}
+ .menu-right{padding:19px 22px 20px}.panel-topline{padding-bottom:11px}#menuCard .fieldLabel{margin-top:13px}
+ #menuCard input{height:43px}#menuCard .btn{min-height:44px}.menu-or{margin-top:14px}
+ #menuCard #menuStatus{margin-top:10px;min-height:20px}#menuCard #fineprint{margin-top:7px;padding-top:7px}
+ #readout{top:calc(env(safe-area-inset-top) + 9px);left:9px;padding:7px 9px}#netBox{top:calc(env(safe-area-inset-top) + 9px);right:9px;padding:7px 9px}
+ #roomBox{top:calc(env(safe-area-inset-top) + 49px);right:9px}#bottomHint,#desktopHint{display:none}
+ #stickBase,#sprint,#camp{display:block}#lookZone{top:0}
+}
+@media (max-height:690px) and (pointer:coarse){
+ #menu{align-items:flex-start}.menu-left{min-height:170px;padding:16px 20px 12px}.menu-hero{margin:14px 0 0}
+ #menuCard h1{font-size:54px;margin:9px 0}.menu-right{padding:15px 20px}
+ #menuCard .fieldLabel{margin-top:9px}#menuCard input{height:39px}#menuCard .btn{min-height:40px}
+ .menu-or{margin-top:10px}#menuCard #fineprint{display:none}
+}
+@media (pointer:fine) and (min-width:761px){#moveZone{display:none}#lookZone{display:none}#desktopHint{display:block;position:absolute;left:50%;bottom:18px;transform:translateX(-50%);font-size:10px;color:#e2e8d8a8;letter-spacing:.07em;text-shadow:0 2px 6px #000;white-space:nowrap}}
 </style>
 </head>
 <body>
@@ -47,25 +106,39 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
 <div id="hud">
   <div id="readout" class="glass"><b>ТИХИЙ ЛЕС</b><br><span id="coords">ЧАНК 0 : 0</span><br><span id="position">X 0 · Z 0</span></div>
   <div id="netBox" class="glass"><span id="netDot"></span><span id="netLabel">Одиночный режим</span></div>
-  <div id="roomBox" class="glass"><div style="font-size:9px;letter-spacing:.12em;color:#aebaa7">КОД КОМНАТЫ</div><div id="roomCode">—</div><button class="btn secondary" id="copyRoom">КОПИРОВАТЬ КОД</button></div>
+  <div id="roomBox" class="glass"><div class="room-overline">ТВОЙ МИР · ПРИГЛАШЕНИЕ</div><div id="roomCode">—</div><div class="room-actions"><button class="btn secondary" id="copyRoom">КОПИРОВАТЬ ССЫЛКУ</button><button class="btn primary" id="shareRoom">ОТПРАВИТЬ</button></div></div>
   <div id="centerMark"></div>
   <div id="bottomHint" class="glass">W A S D — движение · SHIFT — бег · МЫШЬ — обзор</div>
   <div id="desktopHint">WASD ДВИЖЕНИЕ · SHIFT БЕГ · МЫШЬ ОБЗОР · ESC ОСВОБОДИТЬ КУРСОР</div>
 </div>
-<div id="lookZone"></div>
-<div id="stickBase"><div id="stickKnob"></div></div>
+<div id="moveZone"></div><div id="lookZone"></div>
+<div id="stickBase"><div class="stick-ring"></div><div id="stickKnob"></div></div>
 <button id="sprint">БЕГ</button><button id="camp">↶ К КОСТРУ</button>
 <div id="toast"></div>
 <div id="menu"><div id="menuCard">
-  <div class="kicker">КОМПЬЮТЕРНАЯ ПРОГУЛКА · CO-OP TEST</div>
-  <h1>Тихий<br>лес.</h1>
-  <p id="subtitle">Бесконечный процедурный лес. Иди куда угодно, возвращайся к знакомым местам и исследуй мир вместе с другом.</p>
-  <label class="fieldLabel" for="playerName">Твоё имя в игре</label><input id="playerName" maxlength="18" placeholder="Путник" value="Путник">
-  <button class="btn full primary" id="solo">НАЧАТЬ ПРОГУЛКУ</button>
-  <div class="actions"><button class="btn secondary" id="host">СОЗДАТЬ КОМНАТУ</button><button class="btn secondary" id="join">ПОДКЛЮЧИТЬСЯ</button></div>
-  <label class="fieldLabel" for="roomInput">Код комнаты друга</label><input id="roomInput" maxlength="40" placeholder="Например: forest8k2m4p">
-  <div id="menuStatus">Для онлайна оба откройте эту страницу. Один создаёт комнату и отправляет код второму.</div>
-  <div id="fineprint">Онлайн работает напрямую между браузерами через WebRTC. Фотореалистичные HDRI и PBR-фототекстуры: Poly Haven (CC0).</div>
+  <section class="menu-left">
+    <div class="menu-brand"><span class="brand-mark">✳</span><span>QUIET WOODS</span><span class="brand-divider"></span><span class="brand-sub">ENDLESS CO-OP</span></div>
+    <div class="menu-hero">
+      <div class="menu-eyebrow"><span class="eyebrow-line"></span> МИР, КОТОРЫЙ НЕ ЗАКАНЧИВАЕТСЯ</div>
+      <h1>Тихий<br><em>лес.</em></h1>
+      <p id="subtitle">Затеряйся среди деревьев. Найди дорогу обратно. Исследуй бесконечный мир вместе с другом.</p>
+    </div>
+    <div class="menu-foot"><span>∞ <b>БЕСКОНЕЧНЫЙ МИР</b></span><i></i><span>02 <b>ИГРОКА В КОМНАТЕ</b></span><i></i><span>WEBRTC <b>ОНЛАЙН</b></span></div>
+  </section>
+  <section class="menu-right">
+    <div class="panel-topline"><span>НАЧАТЬ ПУТЕШЕСТВИЕ</span><span class="panel-index">01 / 02</span></div>
+    <label class="fieldLabel" for="playerName">ИМЯ ПУТНИКА</label>
+    <input id="playerName" maxlength="18" placeholder="Путник" value="Путник" autocomplete="nickname">
+    <button class="btn full primary menu-main-btn" id="solo"><span>ИССЛЕДОВАТЬ В ОДИНОЧКУ</span><span class="btn-arrow">↗</span></button>
+    <button class="btn full menu-host-btn" id="host"><span class="host-icon">＋</span><span>СОЗДАТЬ МИР И ПРИГЛАСИТЬ ДРУГА</span><span class="btn-arrow">→</span></button>
+    <div class="menu-or"><span></span><b>ИЛИ ВОЙТИ К ДРУГУ</b><span></span></div>
+    <label class="fieldLabel" for="roomInput">ССЫЛКА ИЛИ КОД ПРИГЛАШЕНИЯ</label>
+    <input id="roomInput" maxlength="240" placeholder="Вставь ссылку или код комнаты" autocomplete="off" spellcheck="false">
+    <button class="btn full menu-join-btn" id="join">ПОДКЛЮЧИТЬСЯ <span class="btn-arrow">→</span></button>
+    <div id="inviteBanner"><span class="invite-icon">✉</span><span>Тебя пригласили в лес. Нажми «Войти к другу».</span></div>
+    <div id="menuStatus">Создай комнату и отправь другу ссылку. Ему останется только открыть её и нажать одну кнопку.</div>
+    <div id="fineprint">Бесплатный P2P-онлайн. Игровые данные передаются напрямую между браузерами.</div>
+  </section>
 </div></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
