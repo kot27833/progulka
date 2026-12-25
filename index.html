@@ -183,38 +183,26 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { RGBELoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/RGBELoader.js';
-import { Sky } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/objects/Sky.js';
 
 // ---------- Рендер и атмосфера ----------
 const $=id=>document.getElementById(id);
 const MOBILE=matchMedia('(pointer:coarse)').matches||innerWidth<760;
 const LOW_SPEC=MOBILE;
+let lastFrame=0;
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x9bb7c8);scene.fog=new THREE.FogExp2(0x9bb0a6,MOBILE?.010:.008);
-const camera=new THREE.PerspectiveCamera(MOBILE?68:74,innerWidth/innerHeight,.08,230);camera.rotation.order='YXZ';
+const skyCanvas=document.createElement('canvas');skyCanvas.width=1024;skyCanvas.height=512;const skyCtx=skyCanvas.getContext('2d');const skyGrad=skyCtx.createLinearGradient(0,0,0,512);skyGrad.addColorStop(0,'#426b91');skyGrad.addColorStop(.42,'#91b5c5');skyGrad.addColorStop(.76,'#d0d5c9');skyGrad.addColorStop(1,'#e1d7c3');skyCtx.fillStyle=skyGrad;skyCtx.fillRect(0,0,1024,512);let skySeed=1837;const skyRand=()=>{skySeed=(skySeed*1664525+1013904223)>>>0;return skySeed/4294967296};skyCtx.save();skyCtx.filter='blur(19px)';for(let i=0;i<42;i++){const x=skyRand()*1024,y=175+skyRand()*170,rx=35+skyRand()*95,ry=7+skyRand()*19;skyCtx.fillStyle='rgba(245,245,232,.075)';skyCtx.beginPath();skyCtx.ellipse(x,y,rx,ry,0,0,Math.PI*2);skyCtx.fill()}skyCtx.restore();const skyTexture=new THREE.CanvasTexture(skyCanvas);skyTexture.mapping=THREE.EquirectangularReflectionMapping;skyTexture.colorSpace=THREE.SRGBColorSpace;scene.background=skyTexture;scene.fog=new THREE.FogExp2(0xc3c9bb,MOBILE?.012:.008);
+const camera=new THREE.PerspectiveCamera(MOBILE?68:74,innerWidth/innerHeight,.08,MOBILE?125:230);camera.rotation.order='YXZ';
 const renderer=new THREE.WebGLRenderer({antialias:!LOW_SPEC,powerPreference:'high-performance',stencil:false,depth:true});
-renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.15:1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=!MOBILE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.0:1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=!MOBILE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 
 // Прямой рендер без тяжёлых экранных эффектов: приоритет FPS на телефонах.
 scene.add(new THREE.HemisphereLight(0xd7e2d6,0x293329,1.32));
 const sun=new THREE.DirectionalLight(0xffe6bd,MOBILE?1.65:2.1);sun.position.set(-34,42,-20);sun.castShadow=!MOBILE;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.near=.5;sun.shadow.camera.far=145;sun.shadow.bias=-.00015;sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.normalBias=.035;scene.add(sun);scene.add(sun.target);
 
-// Атмосферное небо с физическим рассеянием света.
-const skyDome=new Sky();skyDome.scale.setScalar(450000);scene.add(skyDome);const skyU=skyDome.material.uniforms;skyU.turbidity.value=7.2;skyU.rayleigh.value=2.1;skyU.mieCoefficient.value=.0045;skyU.mieDirectionalG.value=.82;skyU.sunPosition.value.set(-.48,.68,-.55).normalize();
-// Настоящая 360° HDR-панорама леса: дешёвый трюк для реалистичной дальней перспективы.
-// HDRI и PBR-карты — CC0 от Poly Haven; если CDN недоступен, остаётся процедурный fallback.
-const pmrem=new THREE.PMREMGenerator(renderer);pmrem.compileEquirectangularShader();
-new RGBELoader().setDataType(THREE.HalfFloatType).load(
- 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/misty_pines_1k.hdr',
- texture=>{texture.mapping=THREE.EquirectangularReflectionMapping;scene.environment=pmrem.fromEquirectangular(texture).texture;scene.environmentIntensity=.55;pmrem.dispose();texture.dispose();},
- undefined,
- error=>{console.warn('HDR forest panorama unavailable; using fallback sky.',error);pmrem.dispose();}
-);
-
+// Статичное процедурное небо — без тяжёлого HDR и sky-shader.
 const matGround=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
-const matTrunk=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
+const matTrunk=new THREE.MeshStandardMaterial({color:0x66503b,roughness:1});
 const matPine=new THREE.MeshStandardMaterial({color:0x203b2b,roughness:1});
 const matPineLight=new THREE.MeshStandardMaterial({color:0x304a32,roughness:1});
 const matLeaf=new THREE.MeshStandardMaterial({color:0x354a30,roughness:1});
@@ -231,17 +219,12 @@ const groundAlbedo=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Textu
 const groundNormal=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_nor_gl_1k.jpg',14);
 const groundRough=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_rough_1k.jpg',14);
 matGround.map=groundAlbedo;matGround.normalMap=groundNormal;matGround.roughnessMap=groundRough;matGround.normalScale.set(.62,.62);matGround.needsUpdate=true;
-const barkAlbedo=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_bark_diff_1k.jpg',1,true);
-const barkNormal=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_bark_nor_gl_1k.jpg',1);
-const barkRough=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_bark_arm_1k.jpg',1);
 const twigAlbedo=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_twig_diff_1k.jpg',1,true);
 const twigAlpha=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_twig_alpha_1k.jpg',1);
 const matTwigPhoto=new THREE.MeshStandardMaterial({map:twigAlbedo,alphaMap:twigAlpha,alphaTest:.34,side:THREE.DoubleSide,roughness:1});
 const broadLeafAlbedo=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_leaves_diff_1k.jpg',1,true);
 const broadLeafAlpha=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_leaves_alpha_1k.jpg',1);
 const matBroadLeafPhoto=new THREE.MeshStandardMaterial({map:broadLeafAlbedo,alphaMap:broadLeafAlpha,alphaTest:.32,side:THREE.DoubleSide,roughness:1});
-barkAlbedo.repeat.set(1,2.4);barkNormal.repeat.set(1,2.4);barkRough.repeat.set(1,2.4);
-matTrunk.map=barkAlbedo;matTrunk.normalMap=barkNormal;matTrunk.roughnessMap=barkRough;matTrunk.normalScale.set(.72,.72);matTrunk.needsUpdate=true;
 
 // Мягкие контактные тени под стволами убирают ощущение «деревьев, поставленных на плоскость».
 const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;
@@ -260,35 +243,35 @@ function instanced(parent,geometry,material,count){if(!count)return null;const m
 const dummy=new THREE.Object3D();
 function setInstance(mesh,i,x,y,z,sx,sy,sz,rot=0,color=null){dummy.position.set(x,y,z);dummy.rotation.set(0,rot,0);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(color&&mesh.setColorAt)mesh.setColorAt(i,color)}
 function makeGround(cx,cz,group){
- const subdivisions=MOBILE?42:60;const g=new THREE.PlaneGeometry(CHUNK,CHUNK,subdivisions,subdivisions);g.rotateX(-Math.PI/2);const p=g.attributes.position;const wx0=cx*CHUNK+CHUNK/2,wz0=cz*CHUNK+CHUNK/2;
+ const subdivisions=MOBILE?20:42;const g=new THREE.PlaneGeometry(CHUNK,CHUNK,subdivisions,subdivisions);g.rotateX(-Math.PI/2);const p=g.attributes.position;const wx0=cx*CHUNK+CHUNK/2,wz0=cz*CHUNK+CHUNK/2;
  for(let i=0;i<p.count;i++){const wx=wx0+p.getX(i),wz=wz0+p.getZ(i);p.setY(i,terrain(wx,wz))}
  g.computeVertexNormals();const mesh=new THREE.Mesh(g,matGround);mesh.position.set(wx0,0,wz0);mesh.receiveShadow=true;group.add(mesh);
 }
 function makeChunk(cx,cz){
  const key=`${cx},${cz}`,group=new THREE.Group(),rand=rngFor(cx,cz),obstacles=[];group.name=key;scene.add(group);makeGround(cx,cz,group);
- const trees=[];for(let i=0,treeCount=MOBILE?44:58;i<treeCount;i++){const x=(rand()-.5)*(CHUNK-7),z=(rand()-.5)*(CHUNK-7),wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z;if(Math.hypot(wx,wz)<10.5)continue;const h=6.2+rand()*5.4,type=rand()<.72?'pine':'broad';trees.push({x:wx,z:wz,wx,wz,h,type,rot:rand()*Math.PI*2,w:.75+rand()*.45});obstacles.push({x:wx,z:wz,r:type==='pine'?.62:.72})}
+ const trees=[];for(let i=0,treeCount=MOBILE?22:42;i<treeCount;i++){const x=(rand()-.5)*(CHUNK-7),z=(rand()-.5)*(CHUNK-7),wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z;if(Math.hypot(wx,wz)<10.5)continue;const h=6.2+rand()*5.4,type=rand()<.72?'pine':'broad';trees.push({x:wx,z:wz,wx,wz,h,type,rot:rand()*Math.PI*2,w:.75+rand()*.45});obstacles.push({x:wx,z:wz,r:type==='pine'?.62:.72})}
  const trunk=instanced(group,shared.trunk,matTrunk,trees.length);
  const pines=trees.filter(t=>t.type==='pine'),broad=trees.filter(t=>t.type==='broad');
  
  
  
- const pineCrowns=instanced(group,shared.cone,matPine,pines.length*6);
- const broadCrowns=instanced(group,shared.leaf,matLeaf,broad.length*6);
+ const pineCrowns=instanced(group,shared.branchCard,matTwigPhoto,pines.length*6);
+ const broadCrowns=instanced(group,shared.leafCard,matBroadLeafPhoto,broad.length*6);
  const treeShadows=instanced(group,shared.shadow,matTreeShadow,trees.length);
  let ti=0,pi=0,bi=0,si=0,ci=0,leafI=0;
  for(const t of trees){const base=terrain(t.wx,t.wz),w=t.w,h=t.h;setInstance(trunk,ti++,t.x,base+h*.48,t.z,w,h/5.8,w,t.rot);
   setInstance(treeShadows,si++,t.x,base+.018,t.z,h*.76,h*.48,1,t.rot);
   if(t.type==='pine'){
-   for(let j=0;j<6;j++){const f=j/6,rad=h*(.25-f*.19),yy=base+h*(.38+f*.105),scale=1-f*.62;setInstance(pineCrowns,ci++,t.x,yy,t.z,rad*scale,h*.22*scale,rad*scale,t.rot+j*.31)}pi++;
+   for(let j=0;j<6;j++){const layer=j%2,ang=Math.floor(j/2)*Math.PI/3,scale=layer===0?1:.72;setInstance(pineCrowns,ci++,t.x,base+h*(layer===0?.67:.82),t.z,h*.52*scale,h*.38*scale,1,t.rot+ang)}pi++;
   }else{
-   for(let j=0;j<6;j++){const ang=j*Math.PI/3,rad=h*.105,sc=.78+hash(Math.round(t.wx*11+j),Math.round(t.wz*13+j))*.42;setInstance(broadCrowns,leafI++,t.x+Math.cos(ang)*rad,base+h*(.68+(j%2)*.075),t.z+Math.sin(ang)*rad,h*.19*sc,h*.17*sc,h*.19*sc,ang)}bi++;
+   for(let j=0;j<6;j++){const ang=j*Math.PI/3,sc=.8+hash(Math.round(t.wx*11+j),Math.round(t.wz*13+j))*.35;setInstance(broadCrowns,leafI++,t.x,base+h*.72,t.z,h*.43*sc,h*.34*sc,1,ang)}bi++;
   }
  }
  for(const m of [trunk,pineCrowns,broadCrowns,treeShadows])if(m){m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();if(m===trunk)m.castShadow=true;}
  // Молодой кустарник и трава — отдельные инстансы, а не тысячи объектов.
- const bushCount=MOBILE?58:82;const bushes=instanced(group,shared.bush,matBush,bushCount);for(let i=0;i<bushCount;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.45+rand()*.9;setInstance(bushes,i,wx,terrain(wx,wz)+.2,wz,s,s*.8,s,rand()*6.28)}bushes.instanceMatrix.needsUpdate=true;
- const grassCount=MOBILE?270:380;const grasses=instanced(group,shared.grass,matGrass,grassCount);for(let i=0;i<grassCount;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.65+rand()*1.1;setInstance(grasses,i,wx,terrain(wx,wz)+s*.2,wz,s,s,s,rand()*6.28)}grasses.instanceMatrix.needsUpdate=true;
- const rocks=instanced(group,shared.rock,matRock,13);for(let i=0;i<13;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.25+rand()*.55;setInstance(rocks,i,wx,terrain(wx,wz)+s*.45,wz,s*1.2,s*.8,s,rand()*6.28);obstacles.push({x:wx,z:wz,r:s*.8})}rocks.instanceMatrix.needsUpdate=true;rocks.castShadow=true;
+ const bushCount=MOBILE?26:58;const bushes=instanced(group,shared.bush,matBush,bushCount);for(let i=0;i<bushCount;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.45+rand()*.9;setInstance(bushes,i,wx,terrain(wx,wz)+.2,wz,s,s*.8,s,rand()*6.28)}bushes.instanceMatrix.needsUpdate=true;
+ const grassCount=MOBILE?90:250;const grasses=instanced(group,shared.grass,matGrass,grassCount);for(let i=0;i<grassCount;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.65+rand()*1.1;setInstance(grasses,i,wx,terrain(wx,wz)+s*.2,wz,s,s,s,rand()*6.28)}grasses.instanceMatrix.needsUpdate=true;
+ const rocks=instanced(group,shared.rock,matRock,MOBILE?7:13);for(let i=0;i<(MOBILE?7:13);i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.25+rand()*.55;setInstance(rocks,i,wx,terrain(wx,wz)+s*.45,wz,s*1.2,s*.8,s,rand()*6.28);obstacles.push({x:wx,z:wz,r:s*.8})}rocks.instanceMatrix.needsUpdate=true;rocks.castShadow=true;
  activeChunks.set(key,group);obstaclesByChunk.set(key,obstacles);
 }
 function updateChunks(){const cx=Math.floor(px/CHUNK),cz=Math.floor(pz/CHUNK),radius=MOBILE?1:2;for(let x=cx-radius;x<=cx+radius;x++)for(let z=cz-radius;z<=cz+radius;z++){const k=`${x},${z}`;if(!activeChunks.has(k))makeChunk(x,z)}for(const [k,g] of activeChunks){const [x,z]=k.split(',').map(Number);if(Math.abs(x-cx)>radius||Math.abs(z-cz)>radius){scene.remove(g);g.traverse(o=>{if(o.geometry&&o.geometry!==shared.trunk&&o.geometry!==shared.cone&&o.geometry!==shared.leaf&&o.geometry!==shared.bush&&o.geometry!==shared.grass&&o.geometry!==shared.rock&&o.geometry!==shared.shadow&&o.geometry!==shared.branchCard&&o.geometry!==shared.leafCard)o.geometry.dispose()});activeChunks.delete(k);obstaclesByChunk.delete(k)}}$('coords').textContent=`ЧАНК ${cx} : ${cz}`}
@@ -427,7 +410,7 @@ if(initialInvite){$('roomInput').value=initialInvite;$('join').textContent='ВО
 
 // ---------- Основной цикл ----------
 const clock=new THREE.Clock();let lastHud=0;
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),now=performance.now();
+function animate(){requestAnimationFrame(animate);const now=performance.now();if(now-lastFrame<33)return;const dt=Math.min((now-lastFrame)/1000,.05);lastFrame=now;
  let forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)+joyY;let strafe=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joyX;const mag=Math.hypot(forward,strafe);if(mag>1){forward/=mag;strafe/=mag}
  const moving=started&&mag>.05,sprinting=keys.shift||sprintTouch,speed=sprinting?6.3:4.0;
  if(moving){const nx=px+(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*speed*dt,nz=pz+(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*speed*dt;if(canStand(nx,pz))px=nx;if(canStand(px,nz))pz=nz;walkClock+=dt*(sprinting?13:9)}
@@ -440,7 +423,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  renderer.render(scene,camera)
 }
 updateChunks();camera.position.set(0,terrain(0,0)+1.72,0);animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?(LOW_SPEC?1.08:1.5):1.75))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.0:1.6))});
 addEventListener('beforeunload',()=>{savePlayerState(true);try{connection?.close();peer?.destroy()}catch{}});
  addEventListener('pagehide',()=>savePlayerState(true));
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')savePlayerState(true)});
