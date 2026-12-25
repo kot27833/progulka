@@ -190,7 +190,7 @@ const $=id=>document.getElementById(id);
 const MOBILE=matchMedia('(pointer:coarse)').matches||innerWidth<760;
 const LOW_SPEC=MOBILE&&((navigator.deviceMemory||4)<4||(navigator.hardwareConcurrency||4)<6);
 const scene=new THREE.Scene();
-const sky=new THREE.Color(0x899b91);scene.background=sky;scene.fog=new THREE.FogExp2(0x9aa99b,MOBILE?.0105:.009);
+const sky=new THREE.Color(0x899b91);scene.background=sky;scene.fog=new THREE.FogExp2(0x9aa99b,MOBILE?.009:.0078);
 const camera=new THREE.PerspectiveCamera(MOBILE?68:74,innerWidth/innerHeight,.08,230);camera.rotation.order='YXZ';
 const renderer=new THREE.WebGLRenderer({antialias:!LOW_SPEC,powerPreference:'high-performance',stencil:false,depth:true});
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?(LOW_SPEC?1.15:1.65):1.9));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;renderer.shadowMap.enabled=!LOW_SPEC;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -255,13 +255,13 @@ function instanced(parent,geometry,material,count){if(!count)return null;const m
 const dummy=new THREE.Object3D();
 function setInstance(mesh,i,x,y,z,sx,sy,sz,rot=0,color=null){dummy.position.set(x,y,z);dummy.rotation.set(0,rot,0);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(color&&mesh.setColorAt)mesh.setColorAt(i,color)}
 function makeGround(cx,cz,group){
- const subdivisions=MOBILE?36:52;const g=new THREE.PlaneGeometry(CHUNK,CHUNK,subdivisions,subdivisions);g.rotateX(-Math.PI/2);const p=g.attributes.position;const wx0=cx*CHUNK+CHUNK/2,wz0=cz*CHUNK+CHUNK/2;
+ const subdivisions=MOBILE?42:60;const g=new THREE.PlaneGeometry(CHUNK,CHUNK,subdivisions,subdivisions);g.rotateX(-Math.PI/2);const p=g.attributes.position;const wx0=cx*CHUNK+CHUNK/2,wz0=cz*CHUNK+CHUNK/2;
  for(let i=0;i<p.count;i++){const wx=wx0+p.getX(i),wz=wz0+p.getZ(i);p.setY(i,terrain(wx,wz))}
  g.computeVertexNormals();const mesh=new THREE.Mesh(g,matGround);mesh.position.set(wx0,0,wz0);mesh.receiveShadow=true;group.add(mesh);
 }
 function makeChunk(cx,cz){
  const key=`${cx},${cz}`,group=new THREE.Group(),rand=rngFor(cx,cz),obstacles=[];group.name=key;scene.add(group);makeGround(cx,cz,group);
- const trees=[];for(let i=0,treeCount=MOBILE?36:48;i<treeCount;i++){const x=(rand()-.5)*(CHUNK-7),z=(rand()-.5)*(CHUNK-7),wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z;if(Math.hypot(wx,wz)<10.5)continue;const h=6.2+rand()*5.4,type=rand()<.72?'pine':'broad';trees.push({x:wx,z:wz,wx,wz,h,type,rot:rand()*Math.PI*2,w:.75+rand()*.45});obstacles.push({x:wx,z:wz,r:type==='pine'?.62:.72})}
+ const trees=[];for(let i=0,treeCount=MOBILE?44:58;i<treeCount;i++){const x=(rand()-.5)*(CHUNK-7),z=(rand()-.5)*(CHUNK-7),wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z;if(Math.hypot(wx,wz)<10.5)continue;const h=6.2+rand()*5.4,type=rand()<.72?'pine':'broad';trees.push({x:wx,z:wz,wx,wz,h,type,rot:rand()*Math.PI*2,w:.75+rand()*.45});obstacles.push({x:wx,z:wz,r:type==='pine'?.62:.72})}
  const trunk=instanced(group,shared.trunk,matTrunk,trees.length);
  const pines=trees.filter(t=>t.type==='pine'),broad=trees.filter(t=>t.type==='broad');
  const low=instanced(group,shared.cone,matPine,pines.length),mid=instanced(group,shared.cone,matPineLight,pines.length),top=instanced(group,shared.cone,matPine,pines.length);
@@ -296,9 +296,9 @@ function makeChunk(cx,cz){
  }
  for(const m of [trunk,low,mid,top,b1,b2,pineBunches,broadBunches,pineCards,broadCards,treeShadows])if(m){m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();if(m===trunk)m.castShadow=true;}
  // Молодой кустарник и трава — отдельные инстансы, а не тысячи объектов.
- const bushCount=MOBILE?42:66;const bushes=instanced(group,shared.bush,matBush,bushCount);for(let i=0;i<bushCount;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.45+rand()*.9;setInstance(bushes,i,wx,terrain(wx,wz)+.2,wz,s,s*.8,s,rand()*6.28)}bushes.instanceMatrix.needsUpdate=true;
- const grassCount=MOBILE?145:220;const grasses=instanced(group,shared.grass,matGrass,grassCount);for(let i=0;i<grassCount;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.65+rand()*1.1;setInstance(grasses,i,wx,terrain(wx,wz)+s*.2,wz,s,s,s,rand()*6.28)}grasses.instanceMatrix.needsUpdate=true;
- const rocks=instanced(group,shared.rock,matRock,9);for(let i=0;i<9;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.25+rand()*.55;setInstance(rocks,i,wx,terrain(wx,wz)+s*.45,wz,s*1.2,s*.8,s,rand()*6.28);obstacles.push({x:wx,z:wz,r:s*.8})}rocks.instanceMatrix.needsUpdate=true;rocks.castShadow=true;
+ const bushCount=MOBILE?58:82;const bushes=instanced(group,shared.bush,matBush,bushCount);for(let i=0;i<bushCount;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.45+rand()*.9;setInstance(bushes,i,wx,terrain(wx,wz)+.2,wz,s,s*.8,s,rand()*6.28)}bushes.instanceMatrix.needsUpdate=true;
+ const grassCount=MOBILE?270:380;const grasses=instanced(group,shared.grass,matGrass,grassCount);for(let i=0;i<grassCount;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.65+rand()*1.1;setInstance(grasses,i,wx,terrain(wx,wz)+s*.2,wz,s,s,s,rand()*6.28)}grasses.instanceMatrix.needsUpdate=true;
+ const rocks=instanced(group,shared.rock,matRock,13);for(let i=0;i<13;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.25+rand()*.55;setInstance(rocks,i,wx,terrain(wx,wz)+s*.45,wz,s*1.2,s*.8,s,rand()*6.28);obstacles.push({x:wx,z:wz,r:s*.8})}rocks.instanceMatrix.needsUpdate=true;rocks.castShadow=true;
  activeChunks.set(key,group);obstaclesByChunk.set(key,obstacles);
 }
 function updateChunks(){const cx=Math.floor(px/CHUNK),cz=Math.floor(pz/CHUNK),radius=MOBILE?1:2;for(let x=cx-radius;x<=cx+radius;x++)for(let z=cz-radius;z<=cz+radius;z++){const k=`${x},${z}`;if(!activeChunks.has(k))makeChunk(x,z)}for(const [k,g] of activeChunks){const [x,z]=k.split(',').map(Number);if(Math.abs(x-cx)>radius||Math.abs(z-cz)>radius){scene.remove(g);g.traverse(o=>{if(o.geometry&&o.geometry!==shared.trunk&&o.geometry!==shared.cone&&o.geometry!==shared.leaf&&o.geometry!==shared.bush&&o.geometry!==shared.grass&&o.geometry!==shared.rock&&o.geometry!==shared.shadow&&o.geometry!==shared.branchCard&&o.geometry!==shared.leafCard)o.geometry.dispose()});activeChunks.delete(k);obstaclesByChunk.delete(k)}}$('coords').textContent=`ЧАНК ${cx} : ${cz}`}
