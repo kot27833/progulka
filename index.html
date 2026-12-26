@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101813">
-<title>Тихий лес — кооператив · build 2026.12.26.4</title>
+<title>Тихий лес — кооператив · build 2026.12.26.5</title>
 <style>
 :root{color-scheme:dark;--glass:rgba(12,19,16,.72);--line:rgba(255,255,255,.13);--cream:#e9e5d5;--gold:#d8b67a;--green:#a6c49c}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101813;color:var(--cream);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -151,7 +151,7 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
 <body>
 <div id="game"></div><div id="vignette"></div>
 <div id="hud">
-  <div id="readout" class="glass"><b>ТИХИЙ ЛЕС</b><br><span id="coords">ЧАНК 0 : 0</span><br><span id="position">X 0 · Z 0</span></div>
+  <div id="readout" class="glass"><b>ТИХИЙ ЛЕС</b><br><span id="coords">ЧАНК 0 : 0</span><br><span id="position">X 0 · Z 0</span><br><span id="environment">18°C · Ясно · 09:00</span></div>
   <div id="survivalHud" class="glass" aria-live="polite">
  <div class="surv-row"><span>ЗДОРОВЬЕ</span><div class="surv-track"><div id="healthFill" class="surv-fill"></div></div><b id="healthValue">100</b></div>
  <div class="surv-row"><span>ГОЛОД</span><div class="surv-track"><div id="hungerFill" class="surv-fill"></div></div><b id="hungerValue">100</b></div>
@@ -216,7 +216,7 @@ renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(deviceP
 $('game').appendChild(renderer.domElement);
 
 // Прямой рендер без тяжёлых экранных эффектов: приоритет FPS на телефонах.
-scene.add(new THREE.HemisphereLight(0xd7e2d6,0x293329,1.32));
+const ambient=new THREE.HemisphereLight(0xd7e2d6,0x293329,1.32);scene.add(ambient);
 const sun=new THREE.DirectionalLight(0xffe6bd,MOBILE?1.65:2.1);sun.position.set(-34,42,-20);sun.castShadow=!MOBILE;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.near=.5;sun.shadow.camera.far=145;sun.shadow.bias=-.00015;sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.normalBias=.035;scene.add(sun);scene.add(sun.target);
 
 // Статичное процедурное небо — без тяжёлого HDR и sky-shader.
@@ -293,7 +293,7 @@ function makeChunk(cx,cz){
  const rocks=instanced(group,shared.rock,matRock,MOBILE?7:13);for(let i=0;i<(MOBILE?7:13);i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.25+rand()*.55;setInstance(rocks,i,wx,terrain(wx,wz)+s*.45,wz,s*1.2,s*.8,s,rand()*6.28);obstacles.push({x:wx,z:wz,r:s*.8})}rocks.instanceMatrix.needsUpdate=true;rocks.castShadow=true;
  activeChunks.set(key,group);obstaclesByChunk.set(key,obstacles);
 }
-function updateChunks(){treeRecords=[];const cx=Math.floor(px/CHUNK),cz=Math.floor(pz/CHUNK),radius=MOBILE?1:2;for(let x=cx-radius;x<=cx+radius;x++)for(let z=cz-radius;z<=cz+radius;z++){const k=`${x},${z}`;if(!activeChunks.has(k))makeChunk(x,z)}for(const [k,g] of activeChunks){const [x,z]=k.split(',').map(Number);if(Math.abs(x-cx)>radius||Math.abs(z-cz)>radius){scene.remove(g);g.traverse(o=>{if(o.geometry&&o.geometry!==shared.trunk&&o.geometry!==shared.cone&&o.geometry!==shared.leaf&&o.geometry!==shared.bush&&o.geometry!==shared.grass&&o.geometry!==shared.rock&&o.geometry!==shared.shadow&&o.geometry!==shared.branchCard&&o.geometry!==shared.leafCard)o.geometry.dispose()});activeChunks.delete(k);obstaclesByChunk.delete(k)}}$('coords').textContent=`ЧАНК ${cx} : ${cz}`}
+function updateChunks(){const cx=Math.floor(px/CHUNK),cz=Math.floor(pz/CHUNK),radius=MOBILE?1:2;for(let x=cx-radius;x<=cx+radius;x++)for(let z=cz-radius;z<=cz+radius;z++){const k=`${x},${z}`;if(!activeChunks.has(k))makeChunk(x,z)}for(const [k,g] of activeChunks){const [x,z]=k.split(',').map(Number);if(Math.abs(x-cx)>radius||Math.abs(z-cz)>radius){scene.remove(g);g.traverse(o=>{if(o.geometry&&o.geometry!==shared.trunk&&o.geometry!==shared.cone&&o.geometry!==shared.leaf&&o.geometry!==shared.bush&&o.geometry!==shared.grass&&o.geometry!==shared.rock&&o.geometry!==shared.shadow&&o.geometry!==shared.branchCard&&o.geometry!==shared.leafCard)o.geometry.dispose()});activeChunks.delete(k);obstaclesByChunk.delete(k)}}$('coords').textContent=`ЧАНК ${cx} : ${cz}`}
 
 // Костёр — узнаваемый ориентир в начале мира.
 const campfire=new THREE.Group();scene.add(campfire);campfire.position.set(0,terrain(0,0),0);
@@ -341,7 +341,7 @@ function updateSurvival(dt,now){
  if((hunger<=0||thirst<=0||temperature<5)&&!nearCampfire())health=Math.max(0,health-.65*dt);
  if(nearCampfire()&&hunger>20&&thirst>20)health=Math.min(100,health+.22*dt);
  if(health<=0){px=0;pz=0;health=55;hunger=Math.max(20,hunger);thirst=Math.max(20,thirst);stamina=60;toast('Ты потерял сознание и очнулся у костра.')}
- if(now-survivalHudAt>500){survivalHudAt=now;renderSurvivalHUD();$('coords').textContent+=' · '+weather+' · '+Math.round(dayTime)+':00';}
+ if(now-survivalHudAt>500){survivalHudAt=now;renderSurvivalHUD();$('environment').textContent=temperature+'°C · '+weather+' · '+String(Math.floor(dayTime)).padStart(2,'0')+':00';}
 }
 function nearCampfire(){return Math.hypot(px,pz)<3.8}
 function craftItem(item){
@@ -354,7 +354,7 @@ function useBandage(){if(inventory.bandages<1){toast('Нет повязок');re
 function chopTree(){
  if(axeDurability<=0){toast('Нужен каменный топор. Открой крафт.');return}
  let target=null,best=3.8;
- for(const t of treeRecords){const dx=t.wx-px,dz=t.wz-pz,d=Math.hypot(dx,dz);const facing=Math.atan2(-dx,-dz);let delta=Math.atan2(Math.sin(facing-yaw),Math.cos(facing-yaw));if(d<best&&Math.abs(delta)<.95){best=d;target=t}}
+ for(const t of treeRecords){if(removedTrees.has(t.id))continue;const dx=t.wx-px,dz=t.wz-pz,d=Math.hypot(dx,dz);const facing=Math.atan2(-dx,-dz);let delta=Math.atan2(Math.sin(facing-yaw),Math.cos(facing-yaw));if(d<best&&Math.abs(delta)<.95){best=d;target=t}}
  if(!target){toast('Подойди к дереву и смотри на ствол');return}
  removedTrees.add(target.id);axeDurability--;inventory.wood+=3;inventory.branches+=1;
  // Rebuild nearby chunk so the felled tree disappears and collision is removed.
@@ -385,7 +385,7 @@ function getSave(key){try{const raw=localStorage.getItem(key);if(!raw)return nul
 function loadPlayerState(key){currentSaveKey=SAVE_PREFIX+key;const v=getSave(currentSaveKey);hasLocalSave=!!v;if(v){px=v.x;pz=v.z;yaw=Number(v.yaw)||0;pitch=THREE.MathUtils.clamp(Number(v.pitch)||0,-1.15,1.15);if(v.name)$('playerName').value=v.name;if(v.survival){health=Number(v.survival.health??100);hunger=Number(v.survival.hunger??100);thirst=Number(v.survival.thirst??100);stamina=Number(v.survival.stamina??100);axeDurability=Number(v.survival.axeDurability??0);Object.assign(inventory,v.survival.inventory||{})}searchedCells.clear();for(const id of v.searched||[])searchedCells.add(id);removedTrees.clear();for(const id of v.removedTrees||[])removedTrees.add(id);builtShelters.length=0;for(const b of v.builtShelters||[])builtShelters.push(b)}lastSaveAt=0;renderSurvivalHUD();return hasLocalSave}
 function savePlayerState(force=false){const now=performance.now();if(!force&&now-lastSaveAt<1100)return;lastSaveAt=now;try{localStorage.setItem(currentSaveKey,JSON.stringify({x:px,z:pz,yaw,pitch,name:playerName(),survival:{health,hunger,thirst,stamina,axeDurability,inventory:{...inventory}},searched:[...searchedCells].slice(-500),removedTrees:[...removedTrees],builtShelters:builtShelters.slice(-100),savedAt:Date.now()}))}catch(e){console.warn('Save failed',e)}}
 function getOwnerRoomId(){try{let id=localStorage.getItem(OWNER_ROOM_KEY);if(!id){id=makeRoomId();localStorage.setItem(OWNER_ROOM_KEY,id)}return id}catch{return makeRoomId()}}
-function selectWorld(worldId){let h=2166136261;for(let i=0;i<worldId.length;i++)h=Math.imul(h^worldId.charCodeAt(i),16777619);SEED=(h>>>0)||741923;for(const g of activeChunks.values())scene.remove(g);activeChunks.clear();obstaclesByChunk.clear();treeRecords=[];updateChunks();restoreShelters()}
+function selectWorld(worldId){treeRecords=[];let h=2166136261;for(let i=0;i<worldId.length;i++)h=Math.imul(h^worldId.charCodeAt(i),16777619);SEED=(h>>>0)||741923;for(const g of activeChunks.values())scene.remove(g);activeChunks.clear();obstaclesByChunk.clear();treeRecords=[];updateChunks();restoreShelters()}
 const sensitivityInput=$('lookSensitivity');if(sensitivityInput){try{lookSensitivity=Math.max(.4,Math.min(1.8,(Number(localStorage.getItem('quietWoods.lookSensitivity'))||100)/100));sensitivityInput.value=String(Math.round(lookSensitivity*100))}catch{}sensitivityInput.addEventListener('input',()=>{lookSensitivity=Number(sensitivityInput.value)/100;try{localStorage.setItem('quietWoods.lookSensitivity',String(sensitivityInput.value))}catch{}})}
 
 function restoreShelters(){for(const b of builtShelters){const g=new THREE.Group();g.position.set(b.x,terrain(b.x,b.z),b.z);const m=new THREE.MeshStandardMaterial({color:0x59432e,roughness:.96});for(const [x,y,z,sx,sy,sz,rz] of [[-1,.8,0,.16,1.6,.16,0],[1,.8,0,.16,1.6,.16,0],[0,1.55,0,2.2,.16,.16,.55],[0,.08,-.85,2,.14,.14,0],[0,.08,.85,2,.14,.14,0]]){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);o.rotation.z=rz;g.add(o)}scene.add(g)}}
@@ -482,7 +482,7 @@ $('join').onclick=async()=>{const id=extractRoomId($('roomInput').value);if(!id)
 $('roomInput').addEventListener('input',()=>{const id=extractRoomId($('roomInput').value);$('join').textContent=id?'ВОЙТИ К ДРУГУ':'ПОДКЛЮЧИТЬСЯ'});
 $('roomInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
 const initialInvite=new URLSearchParams(location.search).get('room');
-if(initialInvite){$('roomInput').value=initialInvite;$('join').textContent='ВОЙТИ К ДРУГУ';$('inviteBanner').classList.add('visible');$('menuStatus').textContent='Ссылка приглашения распознана. Введи имя и нажми «Войти к другу».'};
+if(initialInvite){$('roomInput').value=initialInvite;$('join').textContent='ВОЙТИ К ДРУГУ';$('inviteBanner').classList.add('visible');$('menuStatus').textContent='Ссылка приглашения распознана. Подключаемся после загрузки…';setTimeout(()=>{if(!started&&!$('join').disabled)$('join').click()},1200);}
 
 // ---------- Основной цикл ----------
 const clock=new THREE.Clock();let lastHud=0;
