@@ -210,14 +210,14 @@ const MOBILE=matchMedia('(pointer:coarse)').matches||innerWidth<760;
 const LOW_SPEC=MOBILE;
 let lastFrame=0;
 const scene=new THREE.Scene();
-const skyCanvas=document.createElement('canvas');skyCanvas.width=1024;skyCanvas.height=512;const skyCtx=skyCanvas.getContext('2d');const skyGrad=skyCtx.createLinearGradient(0,0,0,512);skyGrad.addColorStop(0,'#426b91');skyGrad.addColorStop(.42,'#91b5c5');skyGrad.addColorStop(.76,'#d0d5c9');skyGrad.addColorStop(1,'#e1d7c3');skyCtx.fillStyle=skyGrad;skyCtx.fillRect(0,0,1024,512);let skySeed=1837;const skyRand=()=>{skySeed=(skySeed*1664525+1013904223)>>>0;return skySeed/4294967296};skyCtx.save();skyCtx.filter='blur(19px)';for(let i=0;i<42;i++){const x=skyRand()*1024,y=175+skyRand()*170,rx=35+skyRand()*95,ry=7+skyRand()*19;skyCtx.fillStyle='rgba(245,245,232,.075)';skyCtx.beginPath();skyCtx.ellipse(x,y,rx,ry,0,0,Math.PI*2);skyCtx.fill()}skyCtx.restore();const skyTexture=new THREE.CanvasTexture(skyCanvas);skyTexture.mapping=THREE.EquirectangularReflectionMapping;skyTexture.colorSpace=THREE.SRGBColorSpace;scene.background=skyTexture;scene.fog=new THREE.FogExp2(0xc3c9bb,MOBILE?.012:.008);
-const camera=new THREE.PerspectiveCamera(MOBILE?68:74,innerWidth/innerHeight,.08,MOBILE?125:230);camera.rotation.order='YXZ';
+const skyCanvas=document.createElement('canvas');skyCanvas.width=1024;skyCanvas.height=512;const skyCtx=skyCanvas.getContext('2d');const skyGrad=skyCtx.createLinearGradient(0,0,0,512);skyGrad.addColorStop(0,'#426b91');skyGrad.addColorStop(.42,'#91b5c5');skyGrad.addColorStop(.76,'#d0d5c9');skyGrad.addColorStop(1,'#e1d7c3');skyCtx.fillStyle=skyGrad;skyCtx.fillRect(0,0,1024,512);let skySeed=1837;const skyRand=()=>{skySeed=(skySeed*1664525+1013904223)>>>0;return skySeed/4294967296};skyCtx.save();skyCtx.filter='blur(19px)';for(let i=0;i<42;i++){const x=skyRand()*1024,y=175+skyRand()*170,rx=35+skyRand()*95,ry=7+skyRand()*19;skyCtx.fillStyle='rgba(245,245,232,.075)';skyCtx.beginPath();skyCtx.ellipse(x,y,rx,ry,0,0,Math.PI*2);skyCtx.fill()}skyCtx.restore();const skyTexture=new THREE.CanvasTexture(skyCanvas);skyTexture.mapping=THREE.EquirectangularReflectionMapping;skyTexture.colorSpace=THREE.SRGBColorSpace;scene.background=skyTexture;scene.fog=new THREE.FogExp2(0xaeb8aa,MOBILE?.0095:.0068);
+const camera=new THREE.PerspectiveCamera(MOBILE?68:74,innerWidth/innerHeight,.08,MOBILE?155:260);camera.rotation.order='YXZ';
 const renderer=new THREE.WebGLRenderer({antialias:!LOW_SPEC,powerPreference:'high-performance',stencil:false,depth:true});
-renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.0:1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=!MOBILE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.0:1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.98;renderer.shadowMap.enabled=!MOBILE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 
 // Прямой рендер без тяжёлых экранных эффектов: приоритет FPS на телефонах.
-const ambient=new THREE.HemisphereLight(0xd7e2d6,0x293329,1.32);scene.add(ambient);
+const ambient=new THREE.HemisphereLight(0xd7e2d6,0x293329,1.05);scene.add(ambient);
 const sun=new THREE.DirectionalLight(0xffe6bd,MOBILE?1.65:2.1);sun.position.set(-34,42,-20);sun.castShadow=!MOBILE;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.near=.5;sun.shadow.camera.far=145;sun.shadow.bias=-.00015;sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.normalBias=.035;scene.add(sun);scene.add(sun.target);
 
 // Статичное процедурное небо — без тяжёлого HDR и sky-shader.
@@ -467,6 +467,10 @@ function saveProfile(){playerProfile={jacket:$('jacketColor').value,pants:$('pan
 loadProfile();
 for(const id of ['playerName','jacketColor','pantsColor','hairColor'])$(id).addEventListener('input',()=>{playerProfile.jacket=$('jacketColor').value;playerProfile.pants=$('pantsColor').value;playerProfile.hair=$('hairColor').value;applyProfilePreview()});
 $('saveCharacter').onclick=saveProfile;
+function applyGraphicsQuality(){const mode=$('qualityMode')?.value||'auto';let ratio=devicePixelRatio||1;if(mode==='high')ratio=Math.min(ratio,MOBILE?1.35:1.9);else if(mode==='performance')ratio=Math.min(ratio,.85);else ratio=Math.min(ratio,MOBILE?1:1.6);renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight);const shadows=mode==='high'&&!MOBILE;if(mode==='high'&&!MOBILE){renderer.shadowMap.enabled=true;sun.castShadow=true;sun.shadow.mapSize.set(1536,1536)}else{renderer.shadowMap.enabled=false;sun.castShadow=false}if(mode==='high'){ambient.intensity=1.0;sun.intensity=2.2}else if(mode==='performance'){ambient.intensity=1.2;sun.intensity=1.45}else{ambient.intensity=1.05;sun.intensity=MOBILE?1.65:2.1}toast(mode==='high'?'Высокое качество включено':mode==='performance'?'Режим производительности включён':'Автонастройка графики включена')}
+try{$('qualityMode').value=localStorage.getItem('quietWoods.quality')||'auto'}catch{}
+$('qualityMode').addEventListener('change',()=>{try{localStorage.setItem('quietWoods.quality',$('qualityMode').value)}catch{}applyGraphicsQuality()});
+
 document.querySelectorAll('.front-tab').forEach(tab=>tab.addEventListener('click',()=>{document.querySelectorAll('.front-tab').forEach(x=>x.classList.toggle('active',x===tab));document.querySelectorAll('.front-screen').forEach(x=>x.classList.toggle('active',x.id==='screen-'+tab.dataset.screen))}));
 $('roomsBtn').onclick=()=>document.querySelector('[data-screen="servers"]').click();
 $('hostFromServers').onclick=()=>$('host').click();
