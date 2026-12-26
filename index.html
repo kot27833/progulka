@@ -79,7 +79,7 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
 #roomBox{top:calc(env(safe-area-inset-top) + 55px);right:12px;min-width:196px;max-width:min(310px,calc(100vw - 24px));padding:10px 11px;border-radius:12px;pointer-events:auto;background:rgba(8,16,11,.78)}
 .room-overline{font-size:8px;letter-spacing:.14em;color:#aebaa7}#roomCode{font-size:10px;letter-spacing:.04em;color:#f2ecd9;margin:6px 0 8px;max-width:270px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .room-actions{display:grid;grid-template-columns:1fr auto;gap:6px}#roomBox .btn{font-size:8px;min-height:32px;padding:0 10px;letter-spacing:.05em}#openSecondCopy{display:block;width:100%;margin-top:7px;min-height:34px!important;background:rgba(91,112,78,.28);border-color:#d9c18e66;color:#eadbb8}
-#toast{z-index:12}
+#pauseBtn{position:fixed;z-index:9;right:13px;top:calc(env(safe-area-inset-top) + 54px);display:none;min-height:34px;padding:0 12px;border-radius:10px;color:#f1ead7;background:rgba(9,17,13,.78);font-size:9px;font-weight:800;letter-spacing:.08em;touch-action:manipulation;pointer-events:auto}#pauseBtn.visible{display:block}#toast{z-index:12}
 @media (pointer:coarse),(max-width:760px){
  #menu{padding:10px;align-items:center}#menuCard{width:min(500px,100%);min-height:0;max-height:calc(100dvh - 20px);grid-template-columns:1fr;border-radius:20px;overflow-y:auto}
  .menu-left{min-height:210px;padding:22px 23px 17px;border-right:0;border-bottom:1px solid #ffffff19}.menu-brand{font-size:9px}.brand-mark{width:23px;height:23px}
@@ -158,7 +158,7 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
  <div class="surv-row"><span>ЖАЖДА</span><div class="surv-track"><div id="thirstFill" class="surv-fill"></div></div><b id="thirstValue">100</b></div>
  <div class="surv-row"><span>СТАМИНА</span><div class="surv-track"><div id="staminaFill" class="surv-fill"></div></div><b id="staminaValue">100</b></div><div id="inventoryText">Ягоды 2 · Вода 2 · Ветки 0 · Камни 0</div>
 </div>
-<div id="netBox" class="glass"><span id="netDot"></span><span id="netLabel">Одиночный режим</span></div>
+<div id="netBox" class="glass"><span id="netDot"></span><span id="netLabel">Одиночный режим</span></div><button id="pauseBtn" class="glass" aria-label="Открыть меню">☰ МЕНЮ</button>
   <div id="roomBox" class="glass"><div class="room-overline">ТВОЙ МИР · ПРИГЛАШЕНИЕ</div><div id="roomCode">—</div><div class="room-actions"><button class="btn secondary" id="copyRoom">КОПИРОВАТЬ ССЫЛКУ</button><button class="btn primary" id="shareRoom">ОТПРАВИТЬ</button></div><button class="btn secondary" id="openSecondCopy">ОТКРЫТЬ ВТОРУЮ КОПИЮ НА ЭТОМ ТЕЛЕФОНЕ</button></div>
   <div id="centerMark"></div>
   <div id="bottomHint" class="glass">W A S D — движение · SHIFT — бег · МЫШЬ — обзор</div>
@@ -168,7 +168,7 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
 <div id="stickBase"><div class="stick-ring"></div><div id="stickKnob"></div></div>
 <button id="sprint">БЕГ</button><button id="camp">↶ К КОСТРУ</button>
 <button id="gather" class="surv-action">ОБЫСКАТЬ</button><button id="eat" class="surv-action">СЪЕСТЬ ЯГОДЫ</button><button id="drink" class="surv-action">ВЫПИТЬ ВОДУ</button>
-<div id="extraActions"><button id="chopBtn">РУБИТЬ</button><button id="craftBtn">КРАФТ</button><button id="buildBtn">СТРОИТЬ</button><button id="mapBtn">КАРТА</button></div>
+<div id="extraActions"><button id="chopBtn">РУБИТЬ</button><button id="craftBtn">КРАФТ</button><button id="buildBtn">СТРОИТЬ</button><button id="mapBtn">КАРТА</button><button id="pauseAction">МЕНЮ</button></div>
 <div id="gamePanel"><div id="gamePanelCard"></div></div>
 <div id="toast"></div>
 <div id="menu"><div id="menuCard">
@@ -188,7 +188,7 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
      <label class="fieldLabel" for="lookSensitivity">ЧУВСТВИТЕЛЬНОСТЬ ОБЗОРА</label>
      <input id="lookSensitivity" type="range" min="40" max="180" step="5" value="100" aria-label="Чувствительность обзора">
     <button class="btn full primary menu-main-btn" id="solo"><span>ИССЛЕДОВАТЬ В ОДИНОЧКУ</span><span class="btn-arrow">↗</span></button>
-    <button class="btn full menu-host-btn" id="host"><span class="host-icon">＋</span><span>ОТКРЫТЬ МОЙ МИР И ПРИГЛАСИТЬ ДРУГА</span><span class="btn-arrow">→</span></button>
+    <button class="btn full menu-host-btn" id="host"><span class="host-icon">＋</span><span>БЫСТРО СОЗДАТЬ КОМНАТУ</span><span class="btn-arrow">→</span></button><button class="btn full menu-join-btn" id="roomsBtn"><span>КОМНАТЫ И СПОСОБЫ ПОДКЛЮЧЕНИЯ</span><span class="btn-arrow">⌄</span></button>
     <div class="menu-or"><span></span><b>ИЛИ ВОЙТИ К ДРУГУ</b><span></span></div>
     <label class="fieldLabel" for="roomInput">ССЫЛКА ИЛИ КОД ПРИГЛАШЕНИЯ</label>
     <input id="roomInput" maxlength="240" placeholder="Вставь ссылку или код комнаты" autocomplete="off" spellcheck="false">
@@ -373,7 +373,9 @@ function placeShelter(){
 }
 function openGamePanel(kind){
  const panel=$('gamePanel'),card=$('gamePanelCard');panel.classList.add('visible');
- if(kind==='craft'){card.innerHTML='<h2>Крафт</h2><p>Создавай инструменты и предметы из найденных ресурсов.</p><div class="panelGrid"><button data-craft="axe">Каменный топор<br>3 камня + 2 ветки</button><button data-craft="bandage">Повязка<br>2 ягоды + 1 ветка</button><button data-craft="fire">Набор костра<br>4 древесины + 2 камня</button><button id="useBandage">Использовать повязку</button></div><button class="panelClose">ЗАКРЫТЬ</button>';card.querySelectorAll('[data-craft]').forEach(b=>b.onclick=()=>craftItem(b.dataset.craft));card.querySelector('#useBandage').onclick=useBandage;}
+ if(kind==='pause'){card.innerHTML='<h2>Пауза</h2><p>Мир и инвентарь сохраняются автоматически. Онлайн-комната остаётся открытой, пока эта вкладка не закрыта.</p><div class="panelGrid"><button id="resumeGame">ПРОДОЛЖИТЬ</button><button id="returnMenu">ВЕРНУТЬСЯ В МЕНЮ</button><button id="pauseRooms">КОМНАТЫ И ПОДКЛЮЧЕНИЕ</button><button id="saveNow">СОХРАНИТЬ МИР</button></div><button class="panelClose">ЗАКРЫТЬ</button>';card.querySelector('#resumeGame').onclick=()=>startWorld();card.querySelector('#returnMenu').onclick=returnToMainMenu;card.querySelector('#pauseRooms').onclick=()=>openGamePanel('rooms');card.querySelector('#saveNow').onclick=()=>{savePlayerState(true);toast('Мир сохранён')};}
+ else if(kind==='rooms'){card.innerHTML='<h2>Комнаты и подключение</h2><p><b>Быстрое подключение:</b> создай комнату, отправь другу ссылку — он откроет её и подключится автоматически.</p><div class="panelGrid"><button id="createRoomNow">＋ СОЗДАТЬ КОМНАТУ</button><button id="joinByCode">ВВЕСТИ КОД / ССЫЛКУ</button><button id="copyCurrentRoom">КОПИРОВАТЬ ССЫЛКУ</button><button id="secondCopyNow">ВТОРАЯ КОПИЯ НА ЭТОМ ТЕЛЕФОНЕ</button></div><p style="margin-top:13px">Бесплатные варианты: <b>Peer-to-peer по приглашению</b> (работает через интернет, без оплаты сервера) и <b>одиночная игра</b>. Публичный список случайных комнат пока недоступен: для него нужен отдельный постоянно работающий каталог комнат. LAN-поиск в обычной веб-странице браузер не разрешает.</p><button class="panelClose">ЗАКРЫТЬ</button>';card.querySelector('#createRoomNow').onclick=()=>{$('gamePanel').classList.remove('visible');$('menu').style.display='flex';$('host').click()};card.querySelector('#joinByCode').onclick=()=>{ $('gamePanel').classList.remove('visible');$('menu').style.display='flex';$('roomInput').focus();$('menuStatus').textContent='Вставь приглашение или короткий код в поле подключения.'};card.querySelector('#copyCurrentRoom').onclick=()=>{if(roomInvite)copyInvite();else toast('Сначала создай комнату')};card.querySelector('#secondCopyNow').onclick=()=>{if(roomInvite)$('openSecondCopy').click();else toast('Сначала создай комнату')};}
+ else if(kind==='craft'){card.innerHTML='<h2>Крафт</h2><p>Создавай инструменты и предметы из найденных ресурсов.</p><div class="panelGrid"><button data-craft="axe">Каменный топор<br>3 камня + 2 ветки</button><button data-craft="bandage">Повязка<br>2 ягоды + 1 ветка</button><button data-craft="fire">Набор костра<br>4 древесины + 2 камня</button><button id="useBandage">Использовать повязку</button></div><button class="panelClose">ЗАКРЫТЬ</button>';card.querySelectorAll('[data-craft]').forEach(b=>b.onclick=()=>craftItem(b.dataset.craft));card.querySelector('#useBandage').onclick=useBandage;}
  else if(kind==='build'){card.innerHTML='<h2>Строительство</h2><p>Небольшое деревянное укрытие защищает от ночного холода. Требуется 6 древесины и 3 ветки.</p><div class="panelGrid"><button id="placeShelter">ПОСТРОИТЬ УКРЫТИЕ</button><button id="placeFire">РАЗЖЕЧЬ КОСТЁР</button></div><button class="panelClose">ЗАКРЫТЬ</button>';card.querySelector('#placeShelter').onclick=placeShelter;card.querySelector('#placeFire').onclick=()=>{if(inventory.wood<4||inventory.stone<2){toast('Нужно 4 древесины и 2 камня');return}inventory.wood-=4;inventory.stone-=2;const x=px+Math.sin(yaw)*2,z=pz+Math.cos(yaw)*2;const f=new THREE.PointLight(0xff9b4a,1.8,9);f.position.set(x,terrain(x,z)+1,z);scene.add(f);toast('Костёр разожжён');renderSurvivalHUD();savePlayerState(true)};}
  else if(kind==='map'){card.innerHTML='<h2>Карта местности</h2><p>Схема окрестностей и положение путника.</p><canvas id="worldMap" width="512" height="512"></canvas><button class="panelClose">ЗАКРЫТЬ</button>';drawWorldMap();}
  card.querySelector('.panelClose').onclick=()=>panel.classList.remove('visible');
@@ -446,14 +448,15 @@ $('lookZone').addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;
 function canStand(nx,nz){for(const arr of obstaclesByChunk.values())for(const o of arr){const dx=nx-o.x,dz=nz-o.z;if(dx*dx+dz*dz<o.r*o.r)return false}return true}
 function goCampfire(){px=0;pz=0;yaw=0;pitch=0;toast('Вернулся к стартовому костру')}
 $('camp').addEventListener('click',goCampfire);
- $('gather').addEventListener('click',searchSupplies);$('eat').addEventListener('click',eatBerries);$('drink').addEventListener('click',drinkWater);$('chopBtn').addEventListener('click',chopTree);$('craftBtn').addEventListener('click',()=>openGamePanel('craft'));$('buildBtn').addEventListener('click',()=>openGamePanel('build'));$('mapBtn').addEventListener('click',()=>openGamePanel('map'));
+ $('gather').addEventListener('click',searchSupplies);$('eat').addEventListener('click',eatBerries);$('drink').addEventListener('click',drinkWater);$('chopBtn').addEventListener('click',chopTree);$('craftBtn').addEventListener('click',()=>openGamePanel('craft'));$('buildBtn').addEventListener('click',()=>openGamePanel('build'));$('mapBtn').addEventListener('click',()=>openGamePanel('map'));$('pauseBtn').addEventListener('click',()=>openGamePanel('pause'));$('pauseAction').addEventListener('click',()=>openGamePanel('pause'));$('roomsBtn').addEventListener('click',()=>openGamePanel('rooms'));
 
 // ---------- Онлайн без игрового сервера: PeerJS + WebRTC ----------
 let peer=null,connection=null,netRole='solo',lastSend=0,roomInvite='';
 const setStatus=(text,color='#b5b69d')=>{$('netLabel').textContent=text;$('netDot').style.background=color;$('netDot').style.color=color};
 function toast(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.remove('show'),2300)}
 function playerName(){return ($('playerName').value.trim()||'Путник').slice(0,18)}
-function startWorld(){started=true;$('menu').style.display='none';$('extraActions').style.display='flex';$('stickBase').style.display=coarse?'block':'none';$('sprint').style.display=coarse?'block':'none';$('camp').style.display=coarse?'block':'none';$('gather').style.display=coarse?'block':'none';$('eat').style.display=coarse?'block':'none';$('drink').style.display=coarse?'block':'none';renderSurvivalHUD();savePlayerState(true);if(hasLocalSave)toast('Мир и припасы восстановлены');if(!coarse)toast('WASD — движение · E — искать · 1/2 — еда/вода')}
+function returnToMainMenu(){savePlayerState(true);started=false;$('gamePanel').classList.remove('visible');$('menu').style.display='flex';$('extraActions').style.display='none';$('pauseBtn').classList.remove('visible');$('menuStatus').textContent=connection&&connection.open?'Ты вернулся в меню. Текущее соединение сохранено — можно продолжить.':'Прогресс сохранён на этом устройстве.';}
+function startWorld(){started=true;$('gamePanel').classList.remove('visible');$('menu').style.display='none';$('pauseBtn').classList.add('visible');$('extraActions').style.display='flex';$('stickBase').style.display=coarse?'block':'none';$('sprint').style.display=coarse?'block':'none';$('camp').style.display=coarse?'block':'none';$('gather').style.display=coarse?'block':'none';$('eat').style.display=coarse?'block':'none';$('drink').style.display=coarse?'block':'none';renderSurvivalHUD();savePlayerState(true);if(hasLocalSave)toast('Мир и припасы восстановлены');if(!coarse)toast('WASD — движение · E — искать · 1/2 — еда/вода')}
 function makeRoomId(){return 'forest'+Math.random().toString(36).slice(2,9)+Math.random().toString(36).slice(2,4)}
 function makeInviteUrl(id){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',id);return u.href}
 function showRoom(id){roomInvite=makeInviteUrl(id);$('roomBox').style.display='block';$('roomCode').textContent=roomInvite}
@@ -483,6 +486,7 @@ $('roomInput').addEventListener('input',()=>{const id=extractRoomId($('roomInput
 $('roomInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
 const initialInvite=new URLSearchParams(location.search).get('room');
 if(initialInvite){$('roomInput').value=initialInvite;$('join').textContent='ВОЙТИ К ДРУГУ';$('inviteBanner').classList.add('visible');$('menuStatus').textContent='Ссылка приглашения распознана. Подключаемся после загрузки…';setTimeout(()=>{if(!started&&!$('join').disabled)$('join').click()},1200);}
+$('pauseBtn').classList.remove('visible');
 
 // ---------- Основной цикл ----------
 const clock=new THREE.Clock();let lastHud=0;
