@@ -78,7 +78,7 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
 #centerMark{opacity:.42}#readout{background:rgba(9,17,13,.62);border-color:#ffffff20}#netBox{background:rgba(9,17,13,.68);border-color:#ffffff20}
 #roomBox{top:calc(env(safe-area-inset-top) + 55px);right:12px;min-width:196px;max-width:min(310px,calc(100vw - 24px));padding:10px 11px;border-radius:12px;pointer-events:auto;background:rgba(8,16,11,.78)}
 .room-overline{font-size:8px;letter-spacing:.14em;color:#aebaa7}#roomCode{font-size:10px;letter-spacing:.04em;color:#f2ecd9;margin:6px 0 8px;max-width:270px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.room-actions{display:grid;grid-template-columns:1fr auto;gap:6px}#roomBox .btn{font-size:8px;min-height:32px;padding:0 10px;letter-spacing:.05em}
+.room-actions{display:grid;grid-template-columns:1fr auto;gap:6px}#roomBox .btn{font-size:8px;min-height:32px;padding:0 10px;letter-spacing:.05em}#openSecondCopy{display:block;width:100%;margin-top:7px;min-height:34px!important;background:rgba(91,112,78,.28);border-color:#d9c18e66;color:#eadbb8}
 #toast{z-index:12}
 @media (pointer:coarse),(max-width:760px){
  #menu{padding:10px;align-items:center}#menuCard{width:min(500px,100%);min-height:0;max-height:calc(100dvh - 20px);grid-template-columns:1fr;border-radius:20px;overflow-y:auto}
@@ -142,7 +142,7 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
  <div id="inventoryText">Ягоды 2 · Вода 2 · Ветки 0 · Камни 0</div>
 </div>
 <div id="netBox" class="glass"><span id="netDot"></span><span id="netLabel">Одиночный режим</span></div>
-  <div id="roomBox" class="glass"><div class="room-overline">ТВОЙ МИР · ПРИГЛАШЕНИЕ</div><div id="roomCode">—</div><div class="room-actions"><button class="btn secondary" id="copyRoom">КОПИРОВАТЬ ССЫЛКУ</button><button class="btn primary" id="shareRoom">ОТПРАВИТЬ</button></div></div>
+  <div id="roomBox" class="glass"><div class="room-overline">ТВОЙ МИР · ПРИГЛАШЕНИЕ</div><div id="roomCode">—</div><div class="room-actions"><button class="btn secondary" id="copyRoom">КОПИРОВАТЬ ССЫЛКУ</button><button class="btn primary" id="shareRoom">ОТПРАВИТЬ</button></div><button class="btn secondary" id="openSecondCopy">ОТКРЫТЬ ВТОРУЮ КОПИЮ НА ЭТОМ ТЕЛЕФОНЕ</button></div>
   <div id="centerMark"></div>
   <div id="bottomHint" class="glass">W A S D — движение · SHIFT — бег · МЫШЬ — обзор</div>
   <div id="desktopHint">WASD ДВИЖЕНИЕ · SHIFT БЕГ · МЫШЬ ОБЗОР · ESC ОСВОБОДИТЬ КУРСОР</div>
@@ -176,7 +176,7 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
     <button class="btn full menu-join-btn" id="join">ПОДКЛЮЧИТЬСЯ <span class="btn-arrow">→</span></button>
     <div id="inviteBanner"><span class="invite-icon">✉</span><span>Тебя пригласили в лес. Нажми «Войти к другу».</span></div>
     <div id="menuStatus">Создай мир один раз. Код комнаты и твоя позиция сохраняются на этом устройстве. После выхода можно открыть тот же мир снова.</div>
-    <div id="fineprint">Бесплатный P2P-онлайн. Игровые данные передаются напрямую между браузерами.</div>
+    <div id="fineprint">Бесплатный P2P-онлайн. Для проверки на одном телефоне открой вторую копию мира и подключись к комнате из неё.</div>
   </section>
 </div></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -385,7 +385,7 @@ function makeInviteUrl(id){const u=new URL(location.href);u.search='';u.hash='';
 function showRoom(id){roomInvite=makeInviteUrl(id);$('roomBox').style.display='block';$('roomCode').textContent=roomInvite}
 async function copyInvite(){const value=roomInvite||$('roomCode').textContent;try{await navigator.clipboard.writeText(value);toast('Ссылка-приглашение скопирована')}catch{window.prompt('Скопируй ссылку и отправь другу:',value)}}
 $('copyRoom').onclick=copyInvite;
-$('shareRoom').onclick=async()=>{const url=roomInvite||makeInviteUrl($('roomCode').textContent);if(navigator.share){try{await navigator.share({title:'Тихий лес — пойдём вместе',text:'Заходи ко мне в комнату. Открой ссылку и нажми «Войти к другу».',url})}catch(e){if(e.name!=='AbortError')copyInvite()}}else await copyInvite()};
+$('shareRoom').onclick=async()=>{const url=roomInvite||makeInviteUrl($('roomCode').textContent);if(navigator.share){try{await navigator.share({title:'Тихий лес — пойдём вместе',text:'Заходи ко мне в комнату. Открой ссылку и нажми «Войти к другу».',url})}catch(e){if(e.name!=='AbortError')copyInvite()}}else await copyInvite()};\n$('openSecondCopy').onclick=()=>{const url=roomInvite||makeInviteUrl($('roomCode').textContent);const tab=window.open(url,'_blank');if(tab){toast('Вторая копия открыта. На ней нажми «Войти к другу».')}else{toast('Браузер заблокировал вкладку — скопируй ссылку выше.');copyInvite()}};
 function failNetwork(message){$('menuStatus').textContent=message;setStatus('Нет соединения','#d18d70');toast(message)}
 function attachConnection(c){if(connection&&connection!==c){c.close();return}connection=c;
  let openTimer=setTimeout(()=>{if(!c.open){setStatus('Хозяин не отвечает','#d18d70');toast('Комната не найдена или хозяин вышел')}},18000);
@@ -402,7 +402,7 @@ function makePeer(id){return new Promise((resolve,reject)=>{if(!window.Peer){rej
 $('solo').onclick=()=>{netRole='solo';loadPlayerState('solo');selectWorld('solo');setStatus('Одиночный режим');startWorld()};
 $('host').onclick=async()=>{netRole='host';const id=getOwnerRoomId();loadPlayerState('room:'+id);selectWorld(id);$('host').disabled=true;$('menuStatus').textContent='Восстанавливаем твой мир…';try{peer=await makePeer(id);peer.on('connection',c=>{if(connection){c.close();return}attachConnection(c)});showRoom(id);setStatus('Твой мир открыт','#dfc17f');$('menuStatus').textContent='Мир восстановлен. Отправь другу прежнюю ссылку.';startWorld();toast('Твой мир снова открыт')}catch(e){failNetwork('Не удалось открыть сохранённый мир: '+(e.message||e));$('host').disabled=false}};
 function extractRoomId(value){const raw=value.trim();if(!raw)return '';try{const u=new URL(raw);return u.searchParams.get('room')||raw}catch{return raw.replace(/^room=/,'').trim()}}
-$('join').onclick=async()=>{const id=extractRoomId($('roomInput').value);if(!id){$('menuStatus').textContent='Вставь ссылку или код приглашения.';return}netRole='guest';loadPlayerState('room:'+id);selectWorld(id);$('join').disabled=true;$('menuStatus').textContent='Подключаемся к сохранённому миру…';try{peer=await makePeer();peer.on('connection',attachConnection);connection=peer.connect(id,{reliable:true,metadata:{name:playerName()}});attachConnection(connection);setStatus('Ищем комнату…','#dfc17f');startWorld()}catch(e){failNetwork('Не удалось подключиться: '+(e.message||e));$('join').disabled=false}};
+$('join').onclick=async()=>{const id=extractRoomId($('roomInput').value);if(!id){$('menuStatus').textContent='Вставь ссылку или код приглашения.';return}netRole='guest';loadPlayerState('room:'+id+':guest');selectWorld(id);$('join').disabled=true;$('menuStatus').textContent='Подключаемся к сохранённому миру…';try{peer=await makePeer();peer.on('connection',attachConnection);connection=peer.connect(id,{reliable:true,metadata:{name:playerName()}});attachConnection(connection);setStatus('Ищем комнату…','#dfc17f');startWorld()}catch(e){failNetwork('Не удалось подключиться: '+(e.message||e));$('join').disabled=false}};
 $('roomInput').addEventListener('input',()=>{const id=extractRoomId($('roomInput').value);$('join').textContent=id?'ВОЙТИ К ДРУГУ':'ПОДКЛЮЧИТЬСЯ'});
 $('roomInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
 const initialInvite=new URLSearchParams(location.search).get('room');
