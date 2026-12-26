@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101813">
-<title>Тихий лес — кооператив · build 2026.12.26.5</title>
+<title>Тихий лес — кооператив · build 2026.12.26.6</title>
 <style>
 :root{color-scheme:dark;--glass:rgba(12,19,16,.72);--line:rgba(255,255,255,.13);--cream:#e9e5d5;--gold:#d8b67a;--green:#a6c49c}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101813;color:var(--cream);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -133,7 +133,7 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
 /* Survival expansion */
 #survivalHud{width:min(205px,53vw)}
 #staminaFill{background:#83bd85}
-#extraActions{position:fixed;z-index:8;right:17px;bottom:calc(env(safe-area-inset-bottom) + 274px);display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+#extraActions{position:fixed;z-index:8;right:17px;bottom:calc(env(safe-area-inset-bottom) + 274px);display:none;flex-direction:column;gap:6px;pointer-events:auto}
 #extraActions button{min-width:78px;min-height:37px;border:1px solid #d8c18c66;border-radius:12px;background:#14231be8;color:#eee4ca;font-size:8px;font-weight:800;letter-spacing:.06em;box-shadow:0 4px 14px #0006}
 #gamePanel{position:fixed;z-index:20;inset:0;display:none;align-items:center;justify-content:center;padding:18px;background:#030805b8;backdrop-filter:blur(8px);pointer-events:auto}
 #gamePanel.visible{display:flex}
@@ -329,7 +329,7 @@ function drinkWater(){if(inventory.water<1){toast('Нет воды. Поищи �
 function updateSurvival(dt,now){
  if(!started)return;
  hunger=Math.max(0,hunger-.045*dt);thirst=Math.max(0,thirst-.075*dt);
- const moving=Math.hypot(joyX,joyY)>.08||Object.values(keys).some(Boolean);
+ const moving=Math.hypot(joyX,joyY)>.08||!!(keys.w||keys.a||keys.s||keys.d||keys.arrowup||keys.arrowdown||keys.arrowleft||keys.arrowright);
  if((sprintTouch||keys.shift)&&moving&&stamina>0){stamina=Math.max(0,stamina-17*dt)}else stamina=Math.min(100,stamina+10*dt);
  if(stamina<=0&&moving)health=Math.max(0,health-.06*dt);
  dayTime=(dayTime+dt/240)%24;
@@ -453,7 +453,7 @@ let peer=null,connection=null,netRole='solo',lastSend=0,roomInvite='';
 const setStatus=(text,color='#b5b69d')=>{$('netLabel').textContent=text;$('netDot').style.background=color;$('netDot').style.color=color};
 function toast(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.remove('show'),2300)}
 function playerName(){return ($('playerName').value.trim()||'Путник').slice(0,18)}
-function startWorld(){started=true;$('menu').style.display='none';$('stickBase').style.display=coarse?'block':'none';$('sprint').style.display=coarse?'block':'none';$('camp').style.display=coarse?'block':'none';$('gather').style.display=coarse?'block':'none';$('eat').style.display=coarse?'block':'none';$('drink').style.display=coarse?'block':'none';renderSurvivalHUD();savePlayerState(true);if(hasLocalSave)toast('Мир и припасы восстановлены');if(!coarse)toast('WASD — движение · E — искать · 1/2 — еда/вода')}
+function startWorld(){started=true;$('menu').style.display='none';$('extraActions').style.display='flex';$('stickBase').style.display=coarse?'block':'none';$('sprint').style.display=coarse?'block':'none';$('camp').style.display=coarse?'block':'none';$('gather').style.display=coarse?'block':'none';$('eat').style.display=coarse?'block':'none';$('drink').style.display=coarse?'block':'none';renderSurvivalHUD();savePlayerState(true);if(hasLocalSave)toast('Мир и припасы восстановлены');if(!coarse)toast('WASD — движение · E — искать · 1/2 — еда/вода')}
 function makeRoomId(){return 'forest'+Math.random().toString(36).slice(2,9)+Math.random().toString(36).slice(2,4)}
 function makeInviteUrl(id){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',id);return u.href}
 function showRoom(id){roomInvite=makeInviteUrl(id);$('roomBox').style.display='block';$('roomCode').textContent=roomInvite}
