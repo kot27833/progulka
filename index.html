@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101813">
-<title>Лесная прогулка — кооператив</title>
+<title>Тихий лес — кооператив · build 2026.12.26.2</title>
 <style>
 :root{color-scheme:dark;--glass:rgba(12,19,16,.72);--line:rgba(255,255,255,.13);--cream:#e9e5d5;--gold:#d8b67a;--green:#a6c49c}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101813;color:var(--cream);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -385,18 +385,19 @@ function makeInviteUrl(id){const u=new URL(location.href);u.search='';u.hash='';
 function showRoom(id){roomInvite=makeInviteUrl(id);$('roomBox').style.display='block';$('roomCode').textContent=roomInvite}
 async function copyInvite(){const value=roomInvite||$('roomCode').textContent;try{await navigator.clipboard.writeText(value);toast('Ссылка-приглашение скопирована')}catch{window.prompt('Скопируй ссылку и отправь другу:',value)}}
 $('copyRoom').onclick=copyInvite;
-$('shareRoom').onclick=async()=>{const url=roomInvite||makeInviteUrl($('roomCode').textContent);if(navigator.share){try{await navigator.share({title:'Тихий лес — пойдём вместе',text:'Заходи ко мне в комнату. Открой ссылку и нажми «Войти к другу».',url})}catch(e){if(e.name!=='AbortError')copyInvite()}}else await copyInvite()};\n$('openSecondCopy').onclick=()=>{const url=roomInvite||makeInviteUrl($('roomCode').textContent);const tab=window.open(url,'_blank');if(tab){toast('Вторая копия открыта. На ней нажми «Войти к другу».')}else{toast('Браузер заблокировал вкладку — скопируй ссылку выше.');copyInvite()}};
+$('shareRoom').onclick=async()=>{const url=roomInvite||makeInviteUrl($('roomCode').textContent);if(navigator.share){try{await navigator.share({title:'Тихий лес — пойдём вместе',text:'Заходи ко мне в комнату. Открой ссылку и нажми «Войти к другу».',url})}catch(e){if(e.name!=='AbortError')copyInvite()}}else await copyInvite()};
+$('openSecondCopy').onclick=()=>{const url=roomInvite||makeInviteUrl($('roomCode').textContent);const tab=window.open(url,'_blank');if(tab){toast('Вторая копия открыта. На ней нажми «Войти к другу».')}else{toast('Браузер заблокировал вкладку — скопируй ссылку выше.');copyInvite()}};
 function failNetwork(message){$('menuStatus').textContent=message;setStatus('Нет соединения','#d18d70');toast(message)}
 function attachConnection(c){if(connection&&connection!==c){c.close();return}connection=c;
- let openTimer=setTimeout(()=>{if(!c.open){setStatus('Хозяин не отвечает','#d18d70');toast('Комната не найдена или хозяин вышел')}},18000);
- c.on('open',()=>{clearTimeout(openTimer);if(netRole==='host'){setStatus('Друг подключается…','#dfc17f')}else{c.send({type:'hello',name:playerName(),x:px,z:pz,yaw});setStatus('Соединяемся…','#dfc17f')}});
+ let openTimer=setTimeout(()=>{if(!c.open){setStatus('Нет ответа от комнаты','#d18d70');toast('Не удалось подключиться за 18 секунд. Проверь ссылку и интернет.');$('join').disabled=false;$('menuStatus').textContent='Подключение не удалось. Попробуй ещё раз.';try{c.close()}catch{}}},18000);
+ c.on('open',()=>{clearTimeout(openTimer);if(netRole==='host'){setStatus('Игрок подключается…','#dfc17f')}else{try{c.send({type:'hello',name:playerName(),x:px,z:pz,yaw});setStatus('Связь установлена, ждём ответ…','#dfc17f')}catch(e){setStatus('Не удалось отправить приветствие','#d18d70');toast('Ошибка отправки данных: '+(e.message||'связь'))}}});
  c.on('data',packet=>{if(!packet||typeof packet!=='object')return;
   if(packet.type==='hello'&&netRole==='host'){createRemote(packet.name||'Друг');remoteTarget={x:Number(packet.x)||px+2,z:Number(packet.z)||pz+2,yaw:Number(packet.yaw)||0};c.send({type:'welcome',name:playerName(),x:px,z:pz,yaw});setStatus('Друг подключён','#8cc58c');toast(`${remoteName} присоединился`)}
-  else if(packet.type==='welcome'&&netRole==='guest'){createRemote(packet.name||'Хозяин');remoteTarget={x:Number(packet.x)||0,z:Number(packet.z)||0,yaw:Number(packet.yaw)||0};if(!hasLocalSave){px=(packet.x||0)+2.4;pz=(packet.z||0)+1.4}setStatus('Вы вместе в лесу','#8cc58c');savePlayerState(true);toast('Подключение установлено!')}
+  else if(packet.type==='welcome'&&netRole==='guest'){createRemote(packet.name||'Хозяин');remoteTarget={x:Number(packet.x)||0,z:Number(packet.z)||0,yaw:Number(packet.yaw)||0};if(!hasLocalSave){px=(packet.x||0)+2.4;pz=(packet.z||0)+1.4}setStatus('Вы вместе в лесу','#8cc58c');$('join').disabled=false;savePlayerState(true);toast('Подключение установлено!')}
   else if(packet.type==='state'){if(!remote)createRemote(packet.name||'Друг');if(packet.name&&packet.name!==remoteName)createRemote(packet.name);remoteTarget={x:Number(packet.x)||0,z:Number(packet.z)||0,yaw:Number(packet.yaw)||0};}
    else if(packet.type==='searched'&&typeof packet.id==='string'){searchedCells.add(packet.id);savePlayerState(true);}
  });
- c.on('close',()=>{setStatus('Друг отключился','#d18d70');toast('Соединение закрыто')});c.on('error',e=>{setStatus('Ошибка связи','#d18d70');toast('Ошибка P2P: '+(e.message||'связь'))});
+ c.on('close',()=>{clearTimeout(openTimer);setStatus('Соединение закрыто','#d18d70');$('join').disabled=false;toast('Соединение закрыто. Можно попробовать снова.')});c.on('error',e=>{clearTimeout(openTimer);setStatus('Ошибка связи','#d18d70');$('join').disabled=false;$('menuStatus').textContent='Ошибка P2P: '+(e.message||'проверь интернет');toast('Ошибка P2P: '+(e.message||'связь'))});
 }
 function makePeer(id){return new Promise((resolve,reject)=>{if(!window.Peer){reject(new Error('Не загрузилась библиотека PeerJS. Проверь интернет.'));return}let settled=false;const p=new window.Peer(id,{debug:1});const timeout=setTimeout(()=>{if(!settled){settled=true;p.destroy();reject(new Error('Сервис связи не ответил за 15 секунд'))}},15000);p.on('open',()=>{if(settled)return;settled=true;clearTimeout(timeout);resolve(p)});p.on('error',e=>{if(!settled){settled=true;clearTimeout(timeout);reject(e)}else{console.warn('PeerJS',e)}})})}
 $('solo').onclick=()=>{netRole='solo';loadPlayerState('solo');selectWorld('solo');setStatus('Одиночный режим');startWorld()};
