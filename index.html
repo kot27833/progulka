@@ -500,6 +500,20 @@ function collectForage(node){
  removeForageNode(node.id);grantForage(kind,amount);
  if(connection&&connection.open)try{connection.send({type:'nodeHarvested',id:node.id})}catch(e){}
 }
+function calculateSearchReward(cx,cz){
+ const roll=hash(cx+101,cz-71);
+ if(roll<.34)return {resource:'berries',amount:1+(Math.floor(roll*100)%3)};
+ if(roll<.48)return {resource:'branches',amount:1+(Math.floor(roll*100)%2)};
+ if(roll<.68)return {resource:'water',amount:1+(Math.floor(roll*100)%2)};
+ if(roll<.9)return {resource:'wood',amount:1+(Math.floor(roll*100)%3)};
+ return {resource:'stone',amount:1};
+}
+function grantSearchReward(reward){
+ const allowed=['berries','branches','water','wood','stone'];if(!reward||!allowed.includes(reward.resource)||!Number.isFinite(reward.amount))return;
+ const amount=Math.max(1,Math.min(3,Math.floor(reward.amount)));inventory[reward.resource]+=amount;
+ const names={berries:'ягоды',branches:'ветки',water:'вода',wood:'древесина',stone:'камень'};
+ toast('Нашёл: '+names[reward.resource]+' ×'+amount);renderSurvivalHUD();savePlayerState(true);
+}
 function searchSupplies(){
  let nearestForage=null,forageDistance=2.8;for(const node of forageNodes){const d=Math.hypot(px-node.x,pz-node.z);if(d<forageDistance){nearestForage=node;forageDistance=d}}
  if(nearestForage){collectForage(nearestForage);return}
@@ -507,13 +521,13 @@ function searchSupplies(){
  if(nearestPond){thirst=Math.min(100,thirst+42);inventory.water=Math.min(9,inventory.water+1);renderSurvivalHUD();savePlayerState(true);toast('Ты попил из лесного пруда и наполнил флягу');return}
  const cx=Math.floor(px/10),cz=Math.floor(pz/10),id=cx+':'+cz;
  if(searchedCells.has(id)){toast('Здесь уже всё обыскано. Ищи дальше.');return}
- searchedCells.add(id);const roll=hash(cx+101,cz-71);let found='';
- if(roll<.34){const n=1+(Math.floor(roll*100)%3);inventory.berries+=n;found=`ягоды ×${n}`}else if(roll<.48){const n=1+(Math.floor(roll*100)%2);inventory.branches+=n;found=`ветки ×${n}`}
- else if(roll<.68){const n=1+(Math.floor(roll*100)%2);inventory.water+=n;found=`вода ×${n}`}
- else if(roll<.9){const n=1+(Math.floor(roll*100)%3);inventory.wood+=n;found=`древесина ×${n}`}
- else{inventory.stone+=1;found='камень ×1'}
- toast('Нашёл: '+found);renderSurvivalHUD();savePlayerState(true);
- if(connection?.open)try{connection.send({type:'searched',id})}catch{}
+ if(netRole==='guest'){
+  if(!connection||!connection.open){toast('Нет связи с хозяином мира');return}
+  try{connection.send({type:'searchRequest',id,cx,cz,name:playerName()});toast('Проверяю местность…')}catch(e){toast('Не удалось отправить запрос')}
+  return;
+ }
+ searchedCells.add(id);const reward=calculateSearchReward(cx,cz);grantSearchReward(reward);savePlayerState(true);
+ if(connection&&connection.open)try{connection.send({type:'searched',id})}catch(e){}
 }
 function eatBerries(){if(inventory.berries<1){toast('Нет ягод. Поищи припасы в лесу.');return}inventory.berries--;hunger=Math.min(100,hunger+34);health=Math.min(100,health+3);renderSurvivalHUD();savePlayerState(true);toast('Съел ягоды. Голод отступил.')}
 function drinkWater(){if(inventory.water<1){toast('Нет воды. Поищи припасы в лесу.');return}inventory.water--;thirst=Math.min(100,thirst+43);renderSurvivalHUD();savePlayerState(true);toast('Ты попил воды.')}
@@ -784,10 +798,12 @@ function attachConnection(c){if(connection&&connection!==c){c.close();return}con
  let openTimer=setTimeout(()=>{if(!c.open){setStatus('Нет ответа от комнаты','#d18d70');toast('Не удалось подключиться за 18 секунд. Проверь ссылку и интернет.');$('join').disabled=false;$('menuStatus').textContent='Подключение не удалось. Попробуй ещё раз.';try{c.close()}catch{}}},18000);
  c.on('open',()=>{clearTimeout(openTimer);if(netRole==='host'){setStatus('Игрок подключается…','#dfc17f')}else{try{c.send({type:'hello',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw});setStatus('Связь установлена, ждём ответ…','#dfc17f')}catch(e){setStatus('Не удалось отправить приветствие','#d18d70');toast('Ошибка отправки данных: '+(e.message||'связь'))}}});
  c.on('data',packet=>{if(!packet||typeof packet!=='object')return;
+  if(packet.type==='searchRequest'&&netRole==='host'&&typeof packet.id==='string'&&Number.isInteger(packet.cx)&&Number.isInteger(packet.cz)&&packet.id===packet.cx+':'+packet.cz&&!searchedCells.has(packet.id)){const expectedX=Math.floor((remoteTarget?.x??0)/10),expectedZ=Math.floor((remoteTarget?.z??0)/10);if(expectedX===packet.cx&&expectedZ===packet.cz){searchedCells.add(packet.id);const reward=calculateSearchReward(packet.cx,packet.cz);savePlayerState(true);try{c.send({type:'searched',id:packet.id});c.send({type:'searchReward',reward})}catch(e){}}}
   if(packet.type==='harvestRequest'&&netRole==='host'&&typeof packet.id==='string'){let node=forageNodes.find(v=>v.id===packet.id);if(!node&&!harvestedNodes.has(packet.id)){const match=packet.id.match(/^(-?\\d+),(-?\\d+):forage:\\d+$/);if(match){const cx=Number(match[1]),cz=Number(match[2]);if(!activeChunks.has(cx+','+cz))makeChunk(cx,cz);node=forageNodes.find(v=>v.id===packet.id)}}if(node&&!harvestedNodes.has(node.id)){const amount=node.type==='berries'?2+Math.floor(Math.random()*2):1+Math.floor(Math.random()*2);removeForageNode(node.id);try{c.send({type:'nodeHarvested',id:node.id});c.send({type:'forageReward',kind:node.type,amount})}catch(e){}}}
   if(packet.type==='ping'){try{c.send({type:'pong',sentAt:packet.sentAt})}catch(e){}}
   if(packet.type==='pong'&&Number.isFinite(packet.sentAt)){networkPing=Math.max(0,Math.round(performance.now()-packet.sentAt));$('netLabel').textContent='P2P · '+networkPing+' мс'}
   if(packet.type==='nodeHarvested'&&typeof packet.id==='string'){removeForageNode(packet.id)}
+  if(packet.type==='searchReward'&&netRole==='guest'){grantSearchReward(packet.reward)}
   if(packet.type==='forageReward'&&netRole==='guest'&&(packet.kind==='berries'||packet.kind==='branches')&&Number.isFinite(packet.amount)){grantForage(packet.kind,Math.max(1,Math.min(4,Math.floor(packet.amount))))}
   if(packet.type==='treeRemoved'&&typeof packet.id==='string'){removedTrees.add(packet.id);const t=treeRecords.find(v=>v.id===packet.id);if(t)rebuildChunk(Math.floor(t.wx/CHUNK),Math.floor(t.wz/CHUNK));savePlayerState(true)}
   if(packet.type==='hello'&&netRole==='host'){createRemote(packet.name||'Друг',packet.profile||{});remoteTarget={x:Number(packet.x)||px+2,z:Number(packet.z)||pz+2,yaw:Number(packet.yaw)||0};c.send({type:'welcome',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw});sendWorldSnapshot(c);setStatus('Друг подключён','#8cc58c');toast(`${remoteName} присоединился`)}
