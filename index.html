@@ -235,8 +235,10 @@ const skyCanvas=document.createElement('canvas');skyCanvas.width=1024;skyCanvas.
 const camera=new THREE.PerspectiveCamera(MOBILE?68:74,innerWidth/innerHeight,.08,MOBILE?155:260);camera.rotation.order='YXZ';
 const torchLight=new THREE.PointLight(0xffd7a1,0,17,2);torchLight.position.set(.22,-.16,-.38);camera.add(torchLight);let torchOn=false;
 const torchProp=new THREE.Group();torchProp.position.set(.42,-.34,-.62);torchProp.rotation.set(-.15,0,-.13);
-const torchHandle=new THREE.Mesh(new THREE.CylinderGeometry(.035,.05,.38,8),matTrunk);torchHandle.position.y=-.12;torchHandle.castShadow=true;torchProp.add(torchHandle);
-const torchWrap=new THREE.Mesh(new THREE.TorusGeometry(.052,.012,6,10),matRock);torchWrap.position.y=.045;torchProp.add(torchWrap);
+const torchWoodMat=new THREE.MeshStandardMaterial({color:0x59402b,roughness:.96});
+const torchWrapMat=new THREE.MeshStandardMaterial({color:0x73705d,roughness:.76,metalness:.18});
+const torchHandle=new THREE.Mesh(new THREE.CylinderGeometry(.035,.05,.38,8),torchWoodMat);torchHandle.position.y=-.12;torchHandle.castShadow=true;torchProp.add(torchHandle);
+const torchWrap=new THREE.Mesh(new THREE.TorusGeometry(.052,.012,6,10),torchWrapMat);torchWrap.position.y=.045;torchProp.add(torchWrap);
 const torchFlameMat=new THREE.MeshStandardMaterial({color:0xff9a43,emissive:0xff5d1b,emissiveIntensity:2.1,roughness:.5});
 const torchFlame=new THREE.Mesh(new THREE.ConeGeometry(.075,.24,7),torchFlameMat);torchFlame.position.y=.16;torchProp.add(torchFlame);
 const torchCore=new THREE.Mesh(new THREE.ConeGeometry(.035,.14,6),new THREE.MeshBasicMaterial({color:0xffe6a1}));torchCore.position.y=.16;torchProp.add(torchCore);
