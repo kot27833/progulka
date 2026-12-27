@@ -676,8 +676,14 @@ function updateSurvival(dt,now){
   const previousTime=dayTime;dayTime=(dayTime+dt/240)%24;if(dayTime<previousTime)worldDay++;applySeason();
   weatherTimer+=dt;if(weatherTimer>150){weatherTimer=0;const r=Math.random();weather=seasonIndex===3&&r>.52?'Снег':r<.52?'Ясно':r<.72?'Облачно':r<.9?'Дождь':'Туман';}
  }
- const daylight=Math.max(.12,Math.sin((dayTime-6)/12*Math.PI));
- sun.intensity=daylight*1.05+.12;ambient.intensity=.22+daylight*.42;
+ const daylight=Math.max(.04,Math.sin((dayTime-6)/12*Math.PI));
+ const solarAngle=(dayTime-6)/12*Math.PI;
+ sun.position.set(px+Math.cos(solarAngle)*80,terrain(px,pz)+Math.sin(solarAngle)*92+2,pz+Math.sin(solarAngle)*45);
+ sun.target.position.set(px,terrain(px,pz),pz);
+ const dawnGlow=Math.max(0,1-Math.abs(dayTime-6)/2.8,1-Math.abs(dayTime-18)/2.8);
+ sun.color.setHex(dawnGlow>.25?0xffc9a6:daylight<.14?0x9baed4:0xffffff);
+ ambient.color.setHex(dawnGlow>.25?0xead0b8:daylight<.14?0x7388ae:0xffffff);
+ sun.intensity=.06+daylight*1.05;ambient.intensity=.15+daylight*.42;
  const cold=weather==='Снег'?9:weather==='Дождь'?4:weather==='Туман'?2:0;
  temperature= Math.round(18+daylight*7-cold-(dayTime<6||dayTime>20?7:0)+(Math.hypot(px,pz)<4?3:0));
  if((hunger<=0||thirst<=0||temperature<5)&&!nearCampfire())health=Math.max(0,health-.65*dt);
@@ -960,7 +966,7 @@ function sendChatMessage(){
  if(!connection||!connection.open){toast('Для чата подключись к комнате');return}
  try{connection.send({type:'chat',name:playerName(),text:message});addChatMessage('Ты',message,true);field.value=''}catch(e){toast('Не удалось отправить сообщение')}
 }
-let forestAudio=null,forestWindGain=null,forestRainGain=null,birdTimer=20;
+let forestAudio=null,forestWindGain=null,forestRainGain=null,birdTimer=20,frogTimer=11+Math.random()*17;
 function startForestAmbience(){
  try{
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
@@ -985,6 +991,14 @@ function playBirdCall(){
   o.connect(g).connect(forestAudio.destination);o.start(start);o.stop(start+.15)}
  }catch(e){}
 }
+function playFrogCall(){
+ if(!forestAudio||forestAudio.state!=='running')return;
+ try{const t=forestAudio.currentTime;for(let i=0;i<2;i++){const o=forestAudio.createOscillator(),g=forestAudio.createGain(),start=t+i*.24;
+  o.type='sine';o.frequency.setValueAtTime(245-i*28,start);o.frequency.exponentialRampToValueAtTime(185-i*16,start+.13);
+  g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(.0045,start+.025);g.gain.exponentialRampToValueAtTime(.0001,start+.2);
+  o.connect(g).connect(forestAudio.destination);o.start(start);o.stop(start+.21)}
+ }catch(e){}
+}
 function updateAmbience(dt){
  if(!forestAudio||forestAudio.state!=='running')return;
  const t=forestAudio.currentTime,day=dayTime>=6&&dayTime<19;
@@ -992,7 +1006,7 @@ function updateAmbience(dt){
  const rain=weather==='Дождь'?.012:weather==='Снег'?.006:0;
  forestWindGain.gain.setTargetAtTime(wind,t,1.8);forestRainGain.gain.setTargetAtTime(rain,t,1.2);
  birdTimer-=dt;if(day&&birdTimer<=0){playBirdCall();birdTimer=22+Math.random()*32}
- if(!day)birdTimer=Math.max(birdTimer,5);
+ if(!day)birdTimer=Math.max(birdTimer,5);const nearPond=waterSources.some(w=>Math.hypot(px-w.x,pz-w.z)<w.r+9);frogTimer-=dt;if(!day&&nearPond&&seasonIndex!==3&&weather!=='Снег'&&weather!=='Дождь'&&frogTimer<=0){playFrogCall();frogTimer=17+Math.random()*28}else if(day||!nearPond)frogTimer=Math.max(frogTimer,6);
 }
 function playForestStep(){
  try{if(!forestAudio)startForestAmbience();const ctx=forestAudio;if(!ctx)return;if(ctx.state==='suspended')ctx.resume();const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.setValueAtTime(105,t);o.frequency.exponentialRampToValueAtTime(62,t+.055);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.025,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+.065);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.07)}catch(e){}
