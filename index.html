@@ -476,15 +476,25 @@ function renderSurvivalHUD(){
  for(const [key,value] of [['health',health],['hunger',hunger],['thirst',thirst],['stamina',stamina]]){$(key+'Fill').style.width=Math.max(0,Math.min(100,value))+'%';$(key+'Value').textContent=Math.round(value)}
  $('inventoryText').textContent=`Ягоды ${inventory.berries} · Вода ${inventory.water} · Дерево ${inventory.wood} · Камни ${inventory.stone} · Ветки ${inventory.branches} · Повязки ${inventory.bandages} · Факелы ${inventory.torches} · Топор ${axeDurability}`;
 }
+function removeForageNode(id){
+ harvestedNodes.add(id);const node=forageNodes.find(v=>v.id===id);
+ if(node){if(node.group.parent)node.group.parent.remove(node.group);node.group.traverse(o=>{if(o.geometry)o.geometry.dispose()});for(let i=forageNodes.length-1;i>=0;i--)if(forageNodes[i].id===id)forageNodes.splice(i,1)}
+ savePlayerState(true);
+}
+function grantForage(kind,amount){
+ if(kind==='berries'){inventory.berries+=amount;toast('Собрал лесные ягоды ×'+amount)}
+ else{inventory.branches+=amount;toast('Подобрал сухие ветки ×'+amount)}
+ renderSurvivalHUD();savePlayerState(true);
+}
 function collectForage(node){
  if(!node||harvestedNodes.has(node.id))return;
- harvestedNodes.add(node.id);
- if(node.group.parent)node.group.parent.remove(node.group);
- node.group.traverse(o=>{if(o.geometry)o.geometry.dispose()});
- for(let i=forageNodes.length-1;i>=0;i--)if(forageNodes[i].id===node.id)forageNodes.splice(i,1);
- if(node.type==='berries'){const amount=2+Math.floor(Math.random()*2);inventory.berries+=amount;toast('Собрал лесные ягоды ×'+amount)}
- else{const amount=1+Math.floor(Math.random()*2);inventory.branches+=amount;toast('Подобрал сухие ветки ×'+amount)}
- renderSurvivalHUD();savePlayerState(true);
+ if(netRole==='guest'){
+  if(!connection||!connection.open){toast('Нет связи с хозяином мира');return}
+  try{connection.send({type:'harvestRequest',id:node.id,name:playerName()});toast('Подбираю ресурс…')}catch(e){toast('Не удалось отправить запрос')}
+  return;
+ }
+ const amount=node.type==='berries'?2+Math.floor(Math.random()*2):1+Math.floor(Math.random()*2),kind=node.type;
+ removeForageNode(node.id);grantForage(kind,amount);
  if(connection&&connection.open)try{connection.send({type:'nodeHarvested',id:node.id})}catch(e){}
 }
 function searchSupplies(){
@@ -760,9 +770,11 @@ function attachConnection(c){if(connection&&connection!==c){c.close();return}con
  let openTimer=setTimeout(()=>{if(!c.open){setStatus('Нет ответа от комнаты','#d18d70');toast('Не удалось подключиться за 18 секунд. Проверь ссылку и интернет.');$('join').disabled=false;$('menuStatus').textContent='Подключение не удалось. Попробуй ещё раз.';try{c.close()}catch{}}},18000);
  c.on('open',()=>{clearTimeout(openTimer);if(netRole==='host'){setStatus('Игрок подключается…','#dfc17f')}else{try{c.send({type:'hello',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw});setStatus('Связь установлена, ждём ответ…','#dfc17f')}catch(e){setStatus('Не удалось отправить приветствие','#d18d70');toast('Ошибка отправки данных: '+(e.message||'связь'))}}});
  c.on('data',packet=>{if(!packet||typeof packet!=='object')return;
+  if(packet.type==='harvestRequest'&&netRole==='host'&&typeof packet.id==='string'){const node=forageNodes.find(v=>v.id===packet.id);if(node&&!harvestedNodes.has(node.id)){const amount=node.type==='berries'?2+Math.floor(Math.random()*2):1+Math.floor(Math.random()*2);removeForageNode(node.id);try{c.send({type:'nodeHarvested',id:node.id});c.send({type:'forageReward',kind:node.type,amount})}catch(e){}}}
   if(packet.type==='ping'){try{c.send({type:'pong',sentAt:packet.sentAt})}catch(e){}}
   if(packet.type==='pong'&&Number.isFinite(packet.sentAt)){networkPing=Math.max(0,Math.round(performance.now()-packet.sentAt));$('netLabel').textContent='P2P · '+networkPing+' мс'}
-  if(packet.type==='nodeHarvested'&&typeof packet.id==='string'){harvestedNodes.add(packet.id);const node=forageNodes.find(v=>v.id===packet.id);if(node){if(node.group.parent)node.group.parent.remove(node.group);node.group.traverse(o=>{if(o.geometry)o.geometry.dispose()});for(let i=forageNodes.length-1;i>=0;i--)if(forageNodes[i].id===packet.id)forageNodes.splice(i,1)}savePlayerState(true)}
+  if(packet.type==='nodeHarvested'&&typeof packet.id==='string'){removeForageNode(packet.id)}
+  if(packet.type==='forageReward'&&netRole==='guest'&&(packet.kind==='berries'||packet.kind==='branches')&&Number.isFinite(packet.amount)){grantForage(packet.kind,Math.max(1,Math.min(4,Math.floor(packet.amount))))}
   if(packet.type==='treeRemoved'&&typeof packet.id==='string'){removedTrees.add(packet.id);const t=treeRecords.find(v=>v.id===packet.id);if(t)rebuildChunk(Math.floor(t.wx/CHUNK),Math.floor(t.wz/CHUNK));savePlayerState(true)}
   if(packet.type==='hello'&&netRole==='host'){createRemote(packet.name||'Друг',packet.profile||{});remoteTarget={x:Number(packet.x)||px+2,z:Number(packet.z)||pz+2,yaw:Number(packet.yaw)||0};c.send({type:'welcome',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw});sendWorldSnapshot(c);setStatus('Друг подключён','#8cc58c');toast(`${remoteName} присоединился`)}
   else if(packet.type==='welcome'&&netRole==='guest'){createRemote(packet.name||'Хозяин',packet.profile||{});remoteTarget={x:Number(packet.x)||0,z:Number(packet.z)||0,yaw:Number(packet.yaw)||0};if(!hasLocalSave){px=(packet.x||0)+2.4;pz=(packet.z||0)+1.4}setStatus('Вы вместе в лесу','#8cc58c');$('join').disabled=false;$('menuStatus').textContent='Соединение установлено. Приятной игры!';savePlayerState(true);startWorld();toast('Подключение установлено!')}
