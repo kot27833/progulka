@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "Тихий лес — кооператив",
+  "short_name": "Тихий лес",
+  "description": "Исследуй бесконечный лес, выживай, строй укрытия, рыбачь и играй с другом.",
+  "start_url": "./?source=homescreen",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#101813",
+  "theme_color": "#101813",
+  "lang": "ru",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "./forest-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
