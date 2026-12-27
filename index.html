@@ -335,6 +335,7 @@ matWater.customProgramCacheKey=()=> 'quiet-woods-water-wave-v1';matWater.needsUp
 const matShore=new THREE.MeshStandardMaterial({color:0x776b4d,roughness:1});
 const matLily=new THREE.MeshStandardMaterial({color:0x4c7147,roughness:.9,side:THREE.DoubleSide});
 const matWaterRipple=new THREE.MeshBasicMaterial({color:0xc2e1db,transparent:true,opacity:.17,side:THREE.DoubleSide,depthWrite:false});
+const playerWaterRipple=new THREE.Mesh(new THREE.RingGeometry(.34,.43,30),matWaterRipple);playerWaterRipple.rotation.x=-Math.PI/2;playerWaterRipple.visible=false;scene.add(playerWaterRipple);
 const matPondFish=new THREE.MeshStandardMaterial({color:0x9cae89,roughness:.5,metalness:.08});
 const matPondFishBelly=new THREE.MeshStandardMaterial({color:0xd9d3b2,roughness:.8});
 const pondFishBodyGeo=new THREE.SphereGeometry(.16,9,7),pondFishTailGeo=new THREE.ConeGeometry(.085,.18,5),pondFishEyeGeo=new THREE.SphereGeometry(.018,6,5);
@@ -570,6 +571,12 @@ let health=100,hunger=100,thirst=100,stamina=100,temperature=20,dayTime=9.5,weat
 const inventory={berries:2,water:2,wood:0,stone:0,branches:0,bandages:0,torches:0,rod:0,fishRaw:0,fishCooked:0},searchedCells=new Set(),removedTrees=new Set(),harvestedNodes=new Set(),builtShelters=[],shelterVisuals=[],builtFires=[],fireVisuals=[];
 let treeRecords=[];const visitedCells=new Set();
 let survivalHudAt=0,lastFishingAt=0,lastRemoteFishingAt=0,fishingUntil=0;
+function updatePlayerWaterRipple(now){
+ const pond=waterSources.find(w=>Math.hypot(px-w.x,pz-w.z)<w.r*.72);
+ playerWaterRipple.visible=!!pond&&onGround;
+ if(!playerWaterRipple.visible)return;
+ const pulse=.82+.13*Math.sin(now*.004);playerWaterRipple.position.set(px,terrain(px,pz)+.065,pz);playerWaterRipple.scale.set(pulse,pulse,pulse);matWaterRipple.opacity=.11+.06*(.5+.5*Math.sin(now*.003));
+}
 function updatePondFish(dt,now){
  for(const fish of pondFishNodes){
   fish.angle+=fish.speed*dt;
@@ -1017,6 +1024,9 @@ function updateAmbience(dt){
  birdTimer-=dt;if(day&&birdTimer<=0){playBirdCall();birdTimer=22+Math.random()*32}
  if(!day)birdTimer=Math.max(birdTimer,5);const nearPond=waterSources.some(w=>Math.hypot(px-w.x,pz-w.z)<w.r+9);frogTimer-=dt;if(!day&&nearPond&&seasonIndex!==3&&weather!=='Снег'&&weather!=='Дождь'&&frogTimer<=0){playFrogCall();frogTimer=17+Math.random()*28}else if(day||!nearPond)frogTimer=Math.max(frogTimer,6);
 }
+function playWaterStep(){
+ try{if(!forestAudio)startForestAmbience();const ctx=forestAudio;if(!ctx)return;if(ctx.state==='suspended')ctx.resume();const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain(),filter=ctx.createBiquadFilter();o.type='sine';o.frequency.setValueAtTime(330,t);o.frequency.exponentialRampToValueAtTime(115,t+.12);filter.type='lowpass';filter.frequency.value=780;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.028,t+.018);g.gain.exponentialRampToValueAtTime(.0001,t+.16);o.connect(filter).connect(g).connect(ctx.destination);o.start(t);o.stop(t+.17)}catch(e){}
+}
 function playForestStep(){
  try{if(!forestAudio)startForestAmbience();const ctx=forestAudio;if(!ctx)return;if(ctx.state==='suspended')ctx.resume();const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.setValueAtTime(105,t);o.frequency.exponentialRampToValueAtTime(62,t+.055);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.025,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+.065);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.07)}catch(e){}
 }
@@ -1092,7 +1102,7 @@ function animate(){requestAnimationFrame(animate);const now=performance.now();if
   if(canStand(px,nz))pz=nz;else velocityZ=0;
   if(Math.abs(velocityX)+Math.abs(velocityZ)>.2)walkClock+=dt*(sprinting?13:9);
   if(!onGround){verticalVelocity-=19*dt;verticalOffset+=verticalVelocity*dt;if(verticalOffset<=0){verticalOffset=0;verticalVelocity=0;onGround=true}}
-  if(moving&&onGround){walkStepTimer-=dt;if(walkStepTimer<=0){playForestStep();walkStepTimer=sprinting?.34:crouched?.78:.54}}else walkStepTimer=0;
+  if(moving&&onGround){walkStepTimer-=dt;if(walkStepTimer<=0){if(inWater)playWaterStep();else playForestStep();walkStepTimer=sprinting?.34:crouched?.78:.54}}else walkStepTimer=0;
  }
  const bob=moving?Math.sin(walkClock)*.028:0;
  if(thirdPerson){
@@ -1116,7 +1126,7 @@ function animate(){requestAnimationFrame(animate);const now=performance.now();if
  }
  firstPersonRod.visible=performance.now()<fishingUntil&&inventory.rod>0&&!thirdPerson;arms.position.y=-.42+(moving?Math.sin(walkClock)*.018:0);
  if(remote&&remoteTarget){const a=1-Math.exp(-dt*11);remote.position.x=THREE.MathUtils.lerp(remote.position.x,remoteTarget.x,a);remote.position.z=THREE.MathUtils.lerp(remote.position.z,remoteTarget.z,a);remote.position.y=THREE.MathUtils.lerp(remote.position.y,terrain(remote.position.x,remote.position.z)+(remoteTarget.jumpY||0),a);remote.scale.y=THREE.MathUtils.lerp(remote.scale.y,remoteTarget.crouched?.72:1,a);remote.rotation.y=remoteTarget.yaw;const isFishing=!!remoteTarget.fishing;if(remote.userData.fishingRod)remote.userData.fishingRod.visible=isFishing;if(remote.userData.healthBar)remote.userData.healthBar.update(remoteTarget.health);const motion=remote.userData.motion;if(motion){motion.phase+=dt*(remoteTarget.sprinting?14:remoteTarget.moving?9:0);const swing=remoteTarget.moving?Math.sin(motion.phase)*.48:0;motion.legs[0].rotation.x=swing;motion.legs[1].rotation.x=-swing;motion.arms[0].rotation.x=isFishing?-1.08:-swing*.52;motion.arms[1].rotation.x=isFishing?-1.22:swing*.52}}
- updateSurvival(dt,now);updateSkyTexture(now);updateFireflies(now);updateChunks();updatePondFish(dt,now);updateWildlife(dt,now);updateSnow(dt,now);updateRain(dt,now);if(now-lastHintUpdate>220){lastHintUpdate=now;updateInteractionHint()}if(torchOn){torchProp.visible=!thirdPerson;torchFlame.scale.y=1+Math.sin(now*.023)*.14;torchCore.scale.y=.9+Math.sin(now*.031)*.12;torchLight.intensity=thirdPerson?0:3.0+Math.sin(now*.017)*.32;if(localAvatar?.userData.torch){localAvatar.userData.torch.visible=true;localAvatar.userData.torchFlame.scale.y=1+Math.sin(now*.023)*.14;localAvatar.userData.torchCore.scale.y=.9+Math.sin(now*.031)*.12;localAvatar.userData.torchLight.intensity=2.2+Math.sin(now*.017)*.24}}else if(localAvatar?.userData.torch){localAvatar.userData.torch.visible=false;localAvatar.userData.torchLight.intensity=0}for(const ripple of waterRipples){const scale=.78+Math.sin(now*.0014+ripple.phase)*.18;ripple.mesh.scale.set(scale,scale,scale);ripple.mesh.material.opacity=.11+scale*.08}for(const sh of windShaders)sh.uniforms.uForestWindTime.value=now*.00032;for(const sh of waterShaders)sh.uniforms.uWaterTime.value=now*.001;campfire.position.y=terrain(0,0);for(const f of fireVisuals){f.flame.scale.y=.92+Math.sin(now*.012+f.phase)*.15;f.core.scale.y=.88+Math.sin(now*.017+f.phase)*.12;f.light.intensity=1.8+Math.sin(now*.014+f.phase)*.3}flame.scale.y=.92+Math.sin(now*.012)*.13;flame.rotation.y=now*.001;flameCore.scale.y=.88+Math.sin(now*.017)*.15;fireLight.intensity=2.0+Math.sin(now*.014)*.35;
+ updateSurvival(dt,now);updateSkyTexture(now);updateFireflies(now);updateChunks();updatePondFish(dt,now);updatePlayerWaterRipple(now);updateWildlife(dt,now);updateSnow(dt,now);updateRain(dt,now);if(now-lastHintUpdate>220){lastHintUpdate=now;updateInteractionHint()}if(torchOn){torchProp.visible=!thirdPerson;torchFlame.scale.y=1+Math.sin(now*.023)*.14;torchCore.scale.y=.9+Math.sin(now*.031)*.12;torchLight.intensity=thirdPerson?0:3.0+Math.sin(now*.017)*.32;if(localAvatar?.userData.torch){localAvatar.userData.torch.visible=true;localAvatar.userData.torchFlame.scale.y=1+Math.sin(now*.023)*.14;localAvatar.userData.torchCore.scale.y=.9+Math.sin(now*.031)*.12;localAvatar.userData.torchLight.intensity=2.2+Math.sin(now*.017)*.24}}else if(localAvatar?.userData.torch){localAvatar.userData.torch.visible=false;localAvatar.userData.torchLight.intensity=0}for(const ripple of waterRipples){const scale=.78+Math.sin(now*.0014+ripple.phase)*.18;ripple.mesh.scale.set(scale,scale,scale);ripple.mesh.material.opacity=.11+scale*.08}for(const sh of windShaders)sh.uniforms.uForestWindTime.value=now*.00032;for(const sh of waterShaders)sh.uniforms.uWaterTime.value=now*.001;campfire.position.y=terrain(0,0);for(const f of fireVisuals){f.flame.scale.y=.92+Math.sin(now*.012+f.phase)*.15;f.core.scale.y=.88+Math.sin(now*.017+f.phase)*.12;f.light.intensity=1.8+Math.sin(now*.014+f.phase)*.3}flame.scale.y=.92+Math.sin(now*.012)*.13;flame.rotation.y=now*.001;flameCore.scale.y=.88+Math.sin(now*.017)*.15;fireLight.intensity=2.0+Math.sin(now*.014)*.35;
  sun.position.set(px-34,terrain(px,pz)+42,pz-20);sun.target.position.set(px,terrain(px,pz),pz);
  if(connection&&connection.open&&now-lastSend>85){lastSend=now;try{connection.send({type:'state',name:playerName(),x:px,z:pz,yaw,health,hunger,thirst,dayTime,worldDay,weather,jumpY:verticalOffset,crouched,moving,sprinting,fishing:performance.now()<fishingUntil&&inventory.rod>0})}catch(e){}}
  if(connection&&connection.open&&now-lastPingAt>3000){lastPingAt=now;try{connection.send({type:'ping',sentAt:performance.now()})}catch(e){}}
