@@ -189,7 +189,7 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
   <div id="roomBox" class="glass"><div class="room-overline">ТВОЙ МИР · ПРИГЛАШЕНИЕ</div><div id="roomCode">—</div><div class="room-actions"><button class="btn secondary" id="copyRoom">КОПИРОВАТЬ ССЫЛКУ</button><button class="btn primary" id="shareRoom">ОТПРАВИТЬ</button></div><button class="btn secondary" id="openSecondCopy">ОТКРЫТЬ ВТОРУЮ КОПИЮ НА ЭТОМ ТЕЛЕФОНЕ</button></div>
   <div id="centerMark"></div>
   <div id="bottomHint" class="glass">W A S D — движение · SHIFT — бег · МЫШЬ — обзор</div>
-  <div id="desktopHint">WASD ДВИЖЕНИЕ · SHIFT БЕГ · SPACE ПРЫЖОК · C ПРИСЕСТЬ · Z ОТДЫХ · МЫШЬ ОБЗОР</div>
+  <div id="desktopHint">WASD ДВИЖЕНИЕ · SHIFT БЕГ · SPACE ПРЫЖОК · V ПРИСЕСТЬ · Z ОТДЫХ · МЫШЬ ОБЗОР</div>
 </div>
 <div id="moveZone"></div><div id="lookZone"></div>
 <div id="stickBase"><div class="stick-ring"></div><div id="stickKnob"></div></div>
@@ -525,7 +525,7 @@ function createRemote(name,appearance={}){
 
 // ---------- Управление ----------
 const keys={};let joyX=0,joyY=0,sprintTouch=false;const coarse=matchMedia('(pointer:coarse)').matches||innerWidth<760;
-addEventListener('keydown',e=>{if(document.activeElement===$('chatInput')){if(e.key==='Escape')toggleChat(false);return}keys[e.key.toLowerCase()]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key.toLowerCase()==='f'&&started)goCampfire();if(e.key.toLowerCase()==='e'&&started)searchSupplies();if(e.key.toLowerCase()==='r'&&started)chopTree();if(e.key.toLowerCase()==='c'&&started)openGamePanel('craft');if(e.key.toLowerCase()==='m'&&started)openGamePanel('map');if(e.key.toLowerCase()==='c'&&started)toggleCrouch();if(e.key.toLowerCase()==='z'&&started)restAtCamp();if(e.key===' '&&started){e.preventDefault();jumpPlayer()}if(e.key==='1'&&started)eatBerries();if(e.key==='2'&&started)drinkWater()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+addEventListener('keydown',e=>{if(document.activeElement===$('chatInput')){if(e.key==='Escape')toggleChat(false);return}keys[e.key.toLowerCase()]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key.toLowerCase()==='f'&&started)goCampfire();if(e.key.toLowerCase()==='e'&&started)searchSupplies();if(e.key.toLowerCase()==='r'&&started)chopTree();if(e.key.toLowerCase()==='c'&&started)openGamePanel('craft');if(e.key.toLowerCase()==='m'&&started)openGamePanel('map');if(e.key.toLowerCase()==='v'&&started)toggleCrouch();if(e.key.toLowerCase()==='z'&&started)restAtCamp();if(e.key===' '&&started){e.preventDefault();jumpPlayer()}if(e.key==='1'&&started)eatBerries();if(e.key==='2'&&started)drinkWater()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 let locked=false;document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);
 renderer.domElement.addEventListener('click',()=>{if(started&&!coarse&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.()});
 addEventListener('mousemove',e=>{if(locked&&started){yaw-=e.movementX*.0022;pitch-=e.movementY*.0019;pitch=THREE.MathUtils.clamp(pitch,-1.25,1.25)}});
