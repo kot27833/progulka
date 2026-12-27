@@ -269,6 +269,16 @@ const matTwigPhoto=new THREE.MeshStandardMaterial({map:twigAlbedo,alphaMap:twigA
 const broadLeafAlbedo=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_leaves_diff_1k.jpg',1,true);
 const broadLeafAlpha=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_leaves_alpha_1k.jpg',1);
 const matBroadLeafPhoto=new THREE.MeshStandardMaterial({map:broadLeafAlbedo,alphaMap:broadLeafAlpha,alphaTest:.32,side:THREE.DoubleSide,roughness:1});
+const windShaders=[];
+function addForestWind(material,amplitude){
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.uForestWindTime={value:0};windShaders.push(shader);
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uForestWindTime;');
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x += sin(uForestWindTime + position.y * 3.0 + position.x) * '+amplitude.toFixed(3)+';');
+ };
+ material.customProgramCacheKey=()=> 'quiet-woods-wind-'+amplitude.toFixed(3);material.needsUpdate=true;
+}
+addForestWind(matTwigPhoto,.04);addForestWind(matBroadLeafPhoto,.035);addForestWind(matGrass,.025);
 
 // Мягкие контактные тени под стволами убирают ощущение «деревьев, поставленных на плоскость».
 const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;
@@ -286,6 +296,11 @@ for(let i=0;i<snowCount;i++){snowPos[i*3]=(Math.random()-.5)*60;snowPos[i*3+1]=M
 snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPos,3));
 const snowField=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xf0f4f4,size:MOBILE?.06:.085,transparent:true,opacity:.8,depthWrite:false}));
 snowField.visible=false;scene.add(snowField);
+const rainCount=MOBILE?90:320,rainGeo=new THREE.BufferGeometry(),rainPos=new Float32Array(rainCount*6);
+for(let i=0;i<rainCount;i++){const j=i*6,x=(Math.random()-.5)*58,y=Math.random()*32,z=(Math.random()-.5)*58;rainPos[j]=x;rainPos[j+1]=y;rainPos[j+2]=z;rainPos[j+3]=x+.035;rainPos[j+4]=y-.55;rainPos[j+5]=z}
+rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3));
+const rainField=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:0xc2d8e3,transparent:true,opacity:.34,depthWrite:false}));
+rainField.visible=false;scene.add(rainField);
 const seasonLabels=['ВЕСНА','ЛЕТО','ОСЕНЬ','ЗИМА'];
 let worldDay=0,seasonIndex=-1;
 const seasonPalette=[
@@ -300,6 +315,14 @@ function applySeason(){
  matLeaf.color.setHex(p.leaf);matBroadBunch.color.setHex(p.leaf);matPineBunch.color.setHex(p.pine);matGrass.color.setHex(p.grass);matBush.color.setHex(p.bush);
  matTwigPhoto.color.setHex(next===2?0xd4a15f:next===3?0xc2d0c8:0xffffff);matBroadLeafPhoto.color.setHex(next===2?0xc78b50:next===3?0xb5c4ba:0xffffff);
  toast('Сезон: '+seasonLabels[next].toLowerCase());
+}
+function updateRain(dt,now){
+ rainField.visible=weather==='Дождь';if(!rainField.visible)return;
+ for(let i=0;i<rainCount;i++){const j=i*6;let x=rainPos[j]+dt*1.1,y=rainPos[j+1]-dt*22,z=rainPos[j+2]+dt*.45;
+  if(y<camera.position.y-2){x=(Math.random()-.5)*58;y=camera.position.y+Math.random()*30;z=(Math.random()-.5)*58}
+  rainPos[j]=x;rainPos[j+1]=y;rainPos[j+2]=z;rainPos[j+3]=x+.035;rainPos[j+4]=y-.55;rainPos[j+5]=z;
+ }
+ rainGeo.attributes.position.needsUpdate=true;rainField.position.set(px,0,pz);
 }
 function updateSnow(dt,now){
  snowField.visible=weather==='Снег'&&seasonIndex===3;if(!snowField.visible)return;
@@ -701,7 +724,7 @@ function animate(){requestAnimationFrame(animate);const now=performance.now();if
  }
  const bob=moving?Math.sin(walkClock)*.028:0;camera.position.set(px,terrain(px,pz)+(crouched?1.1:1.72)+verticalOffset+bob,pz);camera.rotation.set(pitch,yaw,moving?Math.sin(walkClock*.5)*.006:0,'YXZ');arms.position.y=-.42+(moving?Math.sin(walkClock)*.018:0);
  if(remote&&remoteTarget){const a=1-Math.exp(-dt*11);remote.position.x=THREE.MathUtils.lerp(remote.position.x,remoteTarget.x,a);remote.position.z=THREE.MathUtils.lerp(remote.position.z,remoteTarget.z,a);remote.position.y=terrain(remote.position.x,remote.position.z);remote.rotation.y=remoteTarget.yaw}
- updateSurvival(dt,now);updateChunks();updateWildlife(dt,now);updateSnow(dt,now);campfire.position.y=terrain(0,0);flame.scale.y=.92+Math.sin(now*.012)*.13;flame.rotation.y=now*.001;flameCore.scale.y=.88+Math.sin(now*.017)*.15;fireLight.intensity=2.0+Math.sin(now*.014)*.35;
+ updateSurvival(dt,now);updateChunks();updateWildlife(dt,now);updateSnow(dt,now);updateRain(dt,now);for(const sh of windShaders)sh.uniforms.uForestWindTime.value=now*.00032;campfire.position.y=terrain(0,0);flame.scale.y=.92+Math.sin(now*.012)*.13;flame.rotation.y=now*.001;flameCore.scale.y=.88+Math.sin(now*.017)*.15;fireLight.intensity=2.0+Math.sin(now*.014)*.35;
  sun.position.set(px-34,terrain(px,pz)+42,pz-20);sun.target.position.set(px,terrain(px,pz),pz);
  if(connection&&connection.open&&now-lastSend>85){lastSend=now;try{connection.send({type:'state',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw,health,hunger,thirst,dayTime,worldDay,weather})}catch(e){}}
  if(now-lastHud>180){lastHud=now;$('position').textContent=`X ${px.toFixed(0)} · Z ${pz.toFixed(0)}`}if(now-lastMapDraw>450&&$('gamePanel').classList.contains('visible')&&$('worldMap')){lastMapDraw=now;drawWorldMap();}if(now-lastSaveAt>1100)savePlayerState()
