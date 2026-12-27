@@ -201,13 +201,13 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
   <div id="roomBox" class="glass"><div class="room-overline">ТВОЙ МИР · ПРИГЛАШЕНИЕ</div><div id="roomCode">—</div><div class="room-actions"><button class="btn secondary" id="copyRoom">КОПИРОВАТЬ ССЫЛКУ</button><button class="btn primary" id="shareRoom">ОТПРАВИТЬ</button></div><button class="btn secondary" id="openSecondCopy">ОТКРЫТЬ ВТОРУЮ КОПИЮ НА ЭТОМ ТЕЛЕФОНЕ</button></div>
   <div id="centerMark"></div>
   <div id="bottomHint" class="glass">W A S D — движение · SHIFT — бег · МЫШЬ — обзор</div>
-  <div id="desktopHint">WASD ДВИЖЕНИЕ · SHIFT БЕГ · SPACE ПРЫЖОК · V ПРИСЕСТЬ · T ФАКЕЛ · Z ОТДЫХ · МЫШЬ ОБЗОР</div>
+  <div id="desktopHint">WASD ДВИЖЕНИЕ · SHIFT БЕГ · SPACE ПРЫЖОК · V ПРИСЕСТЬ · T ФАКЕЛ · B ВИД · Z ОТДЫХ · МЫШЬ ОБЗОР</div>
 </div>
 <div id="moveZone"></div><div id="lookZone"></div>
 <div id="stickBase"><div class="stick-ring"></div><div id="stickKnob"></div></div>
 <button id="sprint">БЕГ</button><button id="camp">↶ К КОСТРУ</button>
 <button id="gather" class="surv-action">СБОР / ПРУД</button><button id="eat" class="surv-action">СЪЕСТЬ ЯГОДЫ</button><button id="drink" class="surv-action">ВЫПИТЬ ВОДУ</button>
-<div id="extraActions"><button id="chopBtn">РУБИТЬ</button><button id="craftBtn">КРАФТ</button><button id="buildBtn">СТРОИТЬ</button><button id="mapBtn">КАРТА</button><button id="torchBtn">ФАКЕЛ</button><button id="jumpBtn">ПРЫЖОК</button><button id="crouchBtn">ПРИСЕСТЬ</button><button id="restBtn">ОТДОХНУТЬ</button><button id="chatAction">ЧАТ</button><button id="pauseAction">МЕНЮ</button></div>
+<div id="extraActions"><button id="chopBtn">РУБИТЬ</button><button id="craftBtn">КРАФТ</button><button id="buildBtn">СТРОИТЬ</button><button id="mapBtn">КАРТА</button><button id="torchBtn">ФАКЕЛ</button><button id="viewBtn">3-Е ЛИЦО</button><button id="jumpBtn">ПРЫЖОК</button><button id="crouchBtn">ПРИСЕСТЬ</button><button id="restBtn">ОТДОХНУТЬ</button><button id="chatAction">ЧАТ</button><button id="pauseAction">МЕНЮ</button></div>
 <div id="chatPanel"><div id="chatCard"><div class="chatHead"><b>ЧАТ ПУТЕШЕСТВЕННИКОВ</b><button id="closeChat">✕</button></div><div id="chatLog" aria-live="polite"></div><div class="chatCompose"><input id="chatInput" maxlength="120" placeholder="Напиши сообщение…" autocomplete="off"><button id="sendChat">ОТПРАВИТЬ</button></div><div class="chatNote">Чат доступен участникам твоей комнаты.</div></div></div><div id="gamePanel"><div id="gamePanelCard"></div></div>
 <div id="interactionHint" aria-live="polite"></div><div id="toast"></div>
 <div id="menu"><div id="menuCard">
@@ -651,6 +651,37 @@ const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.48,4,7),new THREE.Mes
 const hand=new THREE.Mesh(new THREE.SphereGeometry(.105,10,8),new THREE.MeshStandardMaterial({color:0xb78d6e,roughness:1}));hand.position.set(-.04,-.29,-.03);arms.add(hand);
 function nameSprite(name){const c=document.createElement('canvas');c.width=512;c.height=112;const ctx=c.getContext('2d');ctx.fillStyle='rgba(7,13,10,.94)';ctx.beginPath();ctx.roundRect(8,8,496,96,24);ctx.fill();ctx.strokeStyle='rgba(255,225,164,.8)';ctx.lineWidth=5;ctx.stroke();ctx.fillStyle='#fff7e5';ctx.font='700 44px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#000';ctx.shadowBlur=5;ctx.fillText(name.slice(0,18),256,58);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,opacity:1}));sp.scale.set(2.8,.62,1);sp.position.y=2.42;return sp}
 let remote=null,remoteTarget=null,remoteName='Друг';
+let localAvatar=null,thirdPerson=false;
+function createLocalAvatar(){
+ if(localAvatar){scene.remove(localAvatar);localAvatar.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if(m.map)m.map.dispose();m.dispose()}}})}
+ const avatar=new THREE.Group(),mat=(color)=>new THREE.MeshStandardMaterial({color,roughness:.9});
+ const jacket=mat(playerProfile.jacket||'#465b43'),jacketDark=mat(shadeColor(playerProfile.jacket||'#465b43',-28)),pants=mat(playerProfile.pants||'#303b42'),skin=mat(0xb98567),boots=mat(0x171b1b),pack=mat(0x283e37),hair=mat(playerProfile.hair||'#30271f');
+ const add=(geo,m,x,y,z,sx=1,sy=1,sz=1,rz=0)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.z=rz;o.castShadow=true;o.receiveShadow=true;avatar.add(o);return o};
+ const motion={legs:[],arms:[],phase:0};
+ const legL=add(new THREE.CapsuleGeometry(.135,.62,5,10),pants,-.17,.48,0,1,1,1,-.025);
+ const legR=add(new THREE.CapsuleGeometry(.135,.62,5,10),pants,.17,.48,0,1,1,1,.025);motion.legs.push(legL,legR);
+ add(new THREE.BoxGeometry(.27,.16,.43),boots,-.17,.12,-.07);add(new THREE.BoxGeometry(.27,.16,.43),boots,.17,.12,-.07);
+ add(new THREE.CapsuleGeometry(.31,.67,7,14),jacket,0,1.18,0,1,.94,.78);
+ add(new THREE.BoxGeometry(.12,.58,.035),jacketDark,0,1.18,-.247);
+ add(new THREE.CylinderGeometry(.13,.15,.13,12),jacketDark,0,1.52,0);
+ add(new THREE.BoxGeometry(.34,.48,.23),pack,0,1.18,.34);
+ const armL=add(new THREE.CapsuleGeometry(.105,.5,5,10),jacket,-.39,1.17,0,1,1,1,-.12);
+ const armR=add(new THREE.CapsuleGeometry(.105,.5,5,10),jacket,.39,1.17,0,1,1,1,.12);motion.arms.push(armL,armR);
+ add(new THREE.CylinderGeometry(.09,.1,.13,10),jacketDark,-.42,.82,0);add(new THREE.CylinderGeometry(.09,.1,.13,10),jacketDark,.42,.82,0);
+ add(new THREE.SphereGeometry(.105,12,10),skin,-.42,.69,-.01);add(new THREE.SphereGeometry(.105,12,10),skin,.42,.69,-.01);
+ add(new THREE.SphereGeometry(.235,16,12),skin,0,1.91,0);
+ add(new THREE.SphereGeometry(.24,14,10),hair,0,2.035,.015,1,.62,1);
+ add(new THREE.BoxGeometry(.07,.04,.035),boots,-.085,1.94,-.209);add(new THREE.BoxGeometry(.07,.04,.035),boots,.085,1.94,-.209);
+ const tag=nameSprite(playerName());tag.scale.set(2.25,.48,1);tag.position.y=2.55;avatar.add(tag);
+ avatar.userData.motion=motion;scene.add(avatar);localAvatar=avatar;return avatar;
+}
+function toggleViewMode(){
+ thirdPerson=!thirdPerson;
+ if(thirdPerson&&!localAvatar)createLocalAvatar();
+ if(localAvatar)localAvatar.visible=thirdPerson&&started;
+ $('viewBtn').textContent=thirdPerson?'1-Е ЛИЦО':'3-Е ЛИЦО';
+ toast(thirdPerson?'Вид от третьего лица':'Вид от первого лица');
+}
 function handleConnectionEnd(c,reason){
  if(connection===c)connection=null;
  const hostMode=netRole==='host';removeRemotePlayer();
@@ -697,7 +728,7 @@ function createRemote(name,appearance={}){
 
 // ---------- Управление ----------
 const keys={};let joyX=0,joyY=0,sprintTouch=false;const coarse=matchMedia('(pointer:coarse)').matches||innerWidth<760;
-addEventListener('keydown',e=>{if(document.activeElement===$('chatInput')){if(e.key==='Escape')toggleChat(false);return}keys[e.key.toLowerCase()]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key.toLowerCase()==='f'&&started)goCampfire();if(e.key.toLowerCase()==='e'&&started)searchSupplies();if(e.key.toLowerCase()==='r'&&started)chopTree();if(e.key.toLowerCase()==='c'&&started)openGamePanel('craft');if(e.key.toLowerCase()==='m'&&started)openGamePanel('map');if(e.key.toLowerCase()==='v'&&started)toggleCrouch();if(e.key.toLowerCase()==='t'&&started)toggleTorch();if(e.key.toLowerCase()==='z'&&started)restAtCamp();if(e.key===' '&&started){e.preventDefault();jumpPlayer()}if(e.key==='1'&&started)eatBerries();if(e.key==='2'&&started)drinkWater()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+addEventListener('keydown',e=>{if(document.activeElement===$('chatInput')){if(e.key==='Escape')toggleChat(false);return}keys[e.key.toLowerCase()]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key.toLowerCase()==='f'&&started)goCampfire();if(e.key.toLowerCase()==='e'&&started)searchSupplies();if(e.key.toLowerCase()==='r'&&started)chopTree();if(e.key.toLowerCase()==='c'&&started)openGamePanel('craft');if(e.key.toLowerCase()==='m'&&started)openGamePanel('map');if(e.key.toLowerCase()==='v'&&started)toggleCrouch();if(e.key.toLowerCase()==='t'&&started)toggleTorch();if(e.key.toLowerCase()==='b'&&started)toggleViewMode();if(e.key.toLowerCase()==='z'&&started)restAtCamp();if(e.key===' '&&started){e.preventDefault();jumpPlayer()}if(e.key==='1'&&started)eatBerries();if(e.key==='2'&&started)drinkWater()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 let locked=false;document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);
 renderer.domElement.addEventListener('click',()=>{if(started&&!coarse&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.()});
 addEventListener('mousemove',e=>{if(locked&&started){yaw-=e.movementX*.0022;pitch-=e.movementY*.0019;pitch=THREE.MathUtils.clamp(pitch,-1.25,1.25)}});
@@ -728,7 +759,7 @@ function updateInteractionHint(){
 function jumpPlayer(){if(!started||!onGround)return;verticalVelocity=7.1;onGround=false}
 function toggleCrouch(){crouched=!crouched;toast(crouched?'Ты присел':'Ты встал')}
 function goCampfire(){px=0;pz=0;yaw=0;pitch=0;velocityX=velocityZ=0;toast('Вернулся к стартовому костру')}
-$('camp').addEventListener('click',goCampfire);$('torchBtn').addEventListener('click',toggleTorch);$('jumpBtn').addEventListener('click',jumpPlayer);$('crouchBtn').addEventListener('click',toggleCrouch);$('restBtn').addEventListener('click',restAtCamp);$('chatAction').addEventListener('click',()=>toggleChat());
+$('camp').addEventListener('click',goCampfire);$('torchBtn').addEventListener('click',toggleTorch);$('viewBtn').addEventListener('click',toggleViewMode);$('jumpBtn').addEventListener('click',jumpPlayer);$('crouchBtn').addEventListener('click',toggleCrouch);$('restBtn').addEventListener('click',restAtCamp);$('chatAction').addEventListener('click',()=>toggleChat());
  $('gather').addEventListener('click',searchSupplies);$('eat').addEventListener('click',eatBerries);$('drink').addEventListener('click',drinkWater);$('chopBtn').addEventListener('click',chopTree);$('craftBtn').addEventListener('click',()=>openGamePanel('craft'));$('buildBtn').addEventListener('click',()=>openGamePanel('build'));$('mapBtn').addEventListener('click',()=>openGamePanel('map'));$('pauseBtn').addEventListener('click',()=>openGamePanel('pause'));$('pauseAction').addEventListener('click',()=>openGamePanel('pause'));
 
 // ---------- Онлайн без игрового сервера: PeerJS + WebRTC ----------
@@ -755,7 +786,7 @@ document.querySelectorAll('.front-tab').forEach(tab=>tab.addEventListener('click
 $('roomsBtn').onclick=()=>document.querySelector('[data-screen="servers"]').click();
 $('hostFromServers').onclick=()=>$('host').click();
 
-function returnToMainMenu(){savePlayerState(true);started=false;$('gamePanel').classList.remove('visible');$('menu').style.display='flex';$('extraActions').style.display='none';$('pauseBtn').classList.remove('visible');$('host').disabled=false;$('menuStatus').textContent=connection&&connection.open?'Ты вернулся в меню. Текущее соединение сохранено — можно продолжить.':'Прогресс сохранён на этом устройстве.';}
+function returnToMainMenu(){savePlayerState(true);started=false;if(localAvatar)localAvatar.visible=false;$('gamePanel').classList.remove('visible');$('menu').style.display='flex';$('extraActions').style.display='none';$('pauseBtn').classList.remove('visible');$('host').disabled=false;$('menuStatus').textContent=connection&&connection.open?'Ты вернулся в меню. Текущее соединение сохранено — можно продолжить.':'Прогресс сохранён на этом устройстве.';}
 function startWorld(){started=true;startForestAmbience();$('gamePanel').classList.remove('visible');$('menu').style.display='none';$('pauseBtn').classList.add('visible');$('extraActions').style.display='grid';$('stickBase').style.display=coarse?'block':'none';$('sprint').style.display=coarse?'block':'none';$('camp').style.display=coarse?'block':'none';$('gather').style.display=coarse?'block':'none';$('eat').style.display=coarse?'block':'none';$('drink').style.display=coarse?'block':'none';renderSurvivalHUD();savePlayerState(true);if(hasLocalSave)toast('Мир и припасы восстановлены');if(!coarse)toast('WASD — движение · E — искать · 1/2 — еда/вода')}
 function makeRoomId(){return 'forest'+Math.random().toString(36).slice(2,9)+Math.random().toString(36).slice(2,4)}
 function makeInviteUrl(id){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',id);return u.href}
@@ -877,7 +908,20 @@ function animate(){requestAnimationFrame(animate);const now=performance.now();if
   if(!onGround){verticalVelocity-=19*dt;verticalOffset+=verticalVelocity*dt;if(verticalOffset<=0){verticalOffset=0;verticalVelocity=0;onGround=true}}
   if(moving&&onGround){walkStepTimer-=dt;if(walkStepTimer<=0){playForestStep();walkStepTimer=sprinting?.34:crouched?.78:.54}}else walkStepTimer=0;
  }
- const bob=moving?Math.sin(walkClock)*.028:0;camera.position.set(px,terrain(px,pz)+(crouched?1.1:1.72)+verticalOffset+bob,pz);camera.rotation.set(pitch,yaw,moving?Math.sin(walkClock*.5)*.006:0,'YXZ');arms.position.y=-.42+(moving?Math.sin(walkClock)*.018:0);
+ const bob=moving?Math.sin(walkClock)*.028:0;
+ if(thirdPerson){
+  if(!localAvatar)createLocalAvatar();localAvatar.visible=started;
+  localAvatar.position.set(px,terrain(px,pz)+verticalOffset,pz);localAvatar.rotation.y=yaw;
+  localAvatar.scale.y=THREE.MathUtils.lerp(localAvatar.scale.y,crouched?.72:1,1-Math.exp(-dt*12));
+  const lm=localAvatar.userData.motion;if(lm){lm.phase+=dt*(sprinting?14:moving?9:0);const swing=moving?Math.sin(lm.phase)*.48:0;lm.legs[0].rotation.x=swing;lm.legs[1].rotation.x=-swing;lm.arms[0].rotation.x=-swing*.52;lm.arms[1].rotation.x=swing*.52}
+  const groundY=terrain(px,pz),distance=4.2;
+  const desired=new THREE.Vector3(px+Math.sin(yaw)*distance,groundY+2.65+verticalOffset,pz+Math.cos(yaw)*distance);
+  camera.position.lerp(desired,1-Math.exp(-dt*7));camera.lookAt(px,groundY+1.32+verticalOffset,pz);camera.rotateX(pitch*.58);arms.visible=false;
+ }else{
+  if(localAvatar)localAvatar.visible=false;camera.position.set(px,terrain(px,pz)+(crouched?1.1:1.72)+verticalOffset+bob,pz);
+  camera.rotation.set(pitch,yaw,moving?Math.sin(walkClock*.5)*.006:0,'YXZ');arms.visible=false;
+ }
+ arms.position.y=-.42+(moving?Math.sin(walkClock)*.018:0);
  if(remote&&remoteTarget){const a=1-Math.exp(-dt*11);remote.position.x=THREE.MathUtils.lerp(remote.position.x,remoteTarget.x,a);remote.position.z=THREE.MathUtils.lerp(remote.position.z,remoteTarget.z,a);remote.position.y=THREE.MathUtils.lerp(remote.position.y,terrain(remote.position.x,remote.position.z)+(remoteTarget.jumpY||0),a);remote.scale.y=THREE.MathUtils.lerp(remote.scale.y,remoteTarget.crouched?.72:1,a);remote.rotation.y=remoteTarget.yaw;const motion=remote.userData.motion;if(motion){motion.phase+=dt*(remoteTarget.sprinting?14:remoteTarget.moving?9:0);const swing=remoteTarget.moving?Math.sin(motion.phase)*.48:0;motion.legs[0].rotation.x=swing;motion.legs[1].rotation.x=-swing;motion.arms[0].rotation.x=-swing*.52;motion.arms[1].rotation.x=swing*.52}}
  updateSurvival(dt,now);updateChunks();updateWildlife(dt,now);updateSnow(dt,now);updateRain(dt,now);if(now-lastHintUpdate>220){lastHintUpdate=now;updateInteractionHint()}if(torchOn){torchFlame.scale.y=1+Math.sin(now*.023)*.14;torchCore.scale.y=.9+Math.sin(now*.031)*.12;torchLight.intensity=3.0+Math.sin(now*.017)*.32}for(const ripple of waterRipples){const scale=.78+Math.sin(now*.0014+ripple.phase)*.18;ripple.mesh.scale.set(scale,scale,scale);ripple.mesh.material.opacity=.11+scale*.08}for(const sh of windShaders)sh.uniforms.uForestWindTime.value=now*.00032;campfire.position.y=terrain(0,0);for(const f of fireVisuals){f.flame.scale.y=.92+Math.sin(now*.012+f.phase)*.15;f.core.scale.y=.88+Math.sin(now*.017+f.phase)*.12;f.light.intensity=1.8+Math.sin(now*.014+f.phase)*.3}flame.scale.y=.92+Math.sin(now*.012)*.13;flame.rotation.y=now*.001;flameCore.scale.y=.88+Math.sin(now*.017)*.15;fireLight.intensity=2.0+Math.sin(now*.014)*.35;
  sun.position.set(px-34,terrain(px,pz)+42,pz-20);sun.target.position.set(px,terrain(px,pz),pz);
