@@ -334,7 +334,7 @@ function makeChunk(cx,cz){
  const grassCount=MOBILE?90:250;const grasses=instanced(group,shared.grass,matGrass,grassCount);for(let i=0;i<grassCount;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.65+rand()*1.1;setInstance(grasses,i,wx,terrain(wx,wz)+s*.2,wz,s,s,s,rand()*6.28)}grasses.instanceMatrix.needsUpdate=true;
  const rocks=instanced(group,shared.rock,matRock,MOBILE?7:13);for(let i=0;i<(MOBILE?7:13);i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.25+rand()*.55;setInstance(rocks,i,wx,terrain(wx,wz)+s*.45,wz,s*1.2,s*.8,s,rand()*6.28);obstacles.push({x:wx,z:wz,r:s*.8})}rocks.instanceMatrix.needsUpdate=true;rocks.castShadow=true;
  // Процедурная фауна: зайцы и осторожные олени.
- for(let ai=0;ai<(MOBILE?1:2);ai++){
+ for(let ai=0;ai<(MOBILE?2:3);ai++){
   const ax=cx*CHUNK+5+rand()*(CHUNK-10),az=cz*CHUNK+5+rand()*(CHUNK-10),animal=new THREE.Group(),kind=ai===0?'rabbit':'deer';
   if(kind==='rabbit'){
    const body=new THREE.Mesh(wildGeo.body,matRabbit);body.rotation.z=Math.PI/2;body.position.y=.23;
@@ -352,6 +352,13 @@ function makeChunk(cx,cz){
  }
  activeChunks.set(key,group);obstaclesByChunk.set(key,obstacles);
 }
+function rebuildChunk(cx,cz){
+ const key=cx+','+cz,g=activeChunks.get(key);
+ if(g){scene.remove(g);g.traverse(o=>{if(o.geometry&&o.geometry!==shared.trunk&&o.geometry!==shared.cone&&o.geometry!==shared.leaf&&o.geometry!==shared.bush&&o.geometry!==shared.grass&&o.geometry!==shared.rock&&o.geometry!==shared.shadow&&o.geometry!==shared.branchCard&&o.geometry!==shared.leafCard)o.geometry.dispose()});activeChunks.delete(key);obstaclesByChunk.delete(key)}
+ treeRecords=treeRecords.filter(t=>Math.floor(t.wx/CHUNK)!==cx||Math.floor(t.wz/CHUNK)!==cz);
+ for(let i=wildlifeNodes.length-1;i>=0;i--)if(wildlifeNodes[i].id.startsWith(key+':'))wildlifeNodes.splice(i,1);
+ makeChunk(cx,cz);
+}
 function updateChunks(){const cx=Math.floor(px/CHUNK),cz=Math.floor(pz/CHUNK),radius=MOBILE?1:2;for(let x=cx-radius;x<=cx+radius;x++)for(let z=cz-radius;z<=cz+radius;z++){const k=`${x},${z}`;if(!activeChunks.has(k))makeChunk(x,z)}for(const [k,g] of activeChunks){const [x,z]=k.split(',').map(Number);if(Math.abs(x-cx)>radius||Math.abs(z-cz)>radius){scene.remove(g);g.traverse(o=>{if(o.geometry&&o.geometry!==shared.trunk&&o.geometry!==shared.cone&&o.geometry!==shared.leaf&&o.geometry!==shared.bush&&o.geometry!==shared.grass&&o.geometry!==shared.rock&&o.geometry!==shared.shadow&&o.geometry!==shared.branchCard&&o.geometry!==shared.leafCard)o.geometry.dispose()});activeChunks.delete(k);obstaclesByChunk.delete(k);for(let i=wildlifeNodes.length-1;i>=0;i--)if(wildlifeNodes[i].id.startsWith(k+':'))wildlifeNodes.splice(i,1)}}$('coords').textContent=`ЧАНК ${cx} : ${cz}`}
 
 // Костёр — узнаваемый ориентир в начале мира.
@@ -365,7 +372,7 @@ let px=0,pz=0,yaw=0,pitch=0,started=false,walkClock=0,velocityX=0,velocityZ=0,ve
 const SAVE_PREFIX='quietWoods.save.v2.',OWNER_ROOM_KEY='quietWoods.ownerRoom.v2';
 let currentSaveKey=SAVE_PREFIX+'solo',hasLocalSave=false,lastSaveAt=0,lookSensitivity=1;
 let health=100,hunger=100,thirst=100,stamina=100,temperature=20,dayTime=9.5,weather='Ясно',weatherTimer=0,axeDurability=0;
-const inventory={berries:2,water:2,wood:0,stone:0,branches:0,bandages:0},searchedCells=new Set(),removedTrees=new Set(),builtShelters=[];
+const inventory={berries:2,water:2,wood:0,stone:0,branches:0,bandages:0},searchedCells=new Set(),removedTrees=new Set(),builtShelters=[],shelterVisuals=[];
 let treeRecords=[];const visitedCells=new Set();
 let survivalHudAt=0;
 function updateWildlife(dt,now){
@@ -435,18 +442,27 @@ function chopTree(){
  if(!target){toast('Подойди к дереву и смотри на ствол');return}
  removedTrees.add(target.id);axeDurability--;inventory.wood+=3;inventory.branches+=1;
  // Rebuild nearby chunk so the felled tree disappears and collision is removed.
- const cx=Math.floor(target.wx/CHUNK),cz=Math.floor(target.wz/CHUNK),key=cx+','+cz,g=activeChunks.get(key);
- if(g){scene.remove(g);g.traverse(o=>{if(o.geometry&&o.geometry!==shared.trunk&&o.geometry!==shared.branchCard&&o.geometry!==shared.leafCard&&o.geometry!==shared.shadow)o.geometry.dispose()});activeChunks.delete(key);obstaclesByChunk.delete(key);makeChunk(cx,cz)}
+ const cx=Math.floor(target.wx/CHUNK),cz=Math.floor(target.wz/CHUNK);rebuildChunk(cx,cz);
  renderSurvivalHUD();savePlayerState(true);if(connection?.open)try{connection.send({type:'treeRemoved',id:target.id})}catch{}
  toast('Дерево срублено: +3 древесины, +1 ветка');
 }
+function drawShelter(x,z){
+ const g=new THREE.Group();g.position.set(x,terrain(x,z),z);const m=new THREE.MeshStandardMaterial({color:0x59432e,roughness:.96});
+ for(const [xx,yy,zz,sx,sy,sz,rz] of [[-1,.8,0,.16,1.6,.16,0],[1,.8,0,.16,1.6,.16,0],[0,1.55,0,2.2,.16,.16,.55],[0,.08,-.85,2,.14,.14,0],[0,.08,.85,2,.14,.14,0],[-.9,.08,0,.14,.14,1.7,0],[.9,.08,0,.14,.14,1.7,0]]){
+  const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(xx,yy,zz);o.rotation.z=rz;o.castShadow=true;o.receiveShadow=true;g.add(o)
+ }
+ scene.add(g);shelterVisuals.push(g);return g;
+}
+function clearShelterVisuals(){
+ for(const g of shelterVisuals){scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()})}
+ shelterVisuals.length=0;
+}
 function placeShelter(){
  if(inventory.wood<6||inventory.branches<3){toast('Для укрытия нужно 6 древесины и 3 ветки');return}
- inventory.wood-=6;inventory.branches-=3;const x=px+Math.sin(yaw)*2,z=pz+Math.cos(yaw)*2,y=terrain(x,z);
- const g=new THREE.Group();g.position.set(x,y,z);const woodMat=new THREE.MeshStandardMaterial({color:0x59432e,roughness:.96});
- const beam=(xx,yy,zz,sx,sy,sz,rz=0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),woodMat);m.position.set(xx,yy,zz);m.rotation.z=rz;m.castShadow=true;g.add(m)};
- beam(-1,.8,0,.16,1.6,.16);beam(1,.8,0,.16,1.6,.16);beam(0,1.55,0,2.2,.16,.16,.55);beam(0,.08,-.85,2,.14,.14);beam(0,.08,.85,2,.14,.14);beam(-.9,.08,0,.14,.14,1.7);beam(.9,.08,0,.14,.14,1.7);
- scene.add(g);builtShelters.push({x,z});renderSurvivalHUD();savePlayerState(true);toast('Укрытие построено. Оно останется в этом сохранении.');
+ inventory.wood-=6;inventory.branches-=3;const x=px+Math.sin(yaw)*2,z=pz+Math.cos(yaw)*2;
+ builtShelters.push({x,z});drawShelter(x,z);renderSurvivalHUD();savePlayerState(true);
+ if(connection&&connection.open)try{connection.send({type:'shelterBuilt',x,z})}catch(e){}
+ toast('Укрытие построено и появилось в общем мире.');
 }
 function openGamePanel(kind){
  const panel=$('gamePanel'),card=$('gamePanelCard');panel.classList.add('visible');
@@ -467,7 +483,7 @@ function getOwnerRoomId(){try{let id=localStorage.getItem(OWNER_ROOM_KEY);if(!id
 function selectWorld(worldId){treeRecords=[];let h=2166136261;for(let i=0;i<worldId.length;i++)h=Math.imul(h^worldId.charCodeAt(i),16777619);SEED=(h>>>0)||741923;for(const g of activeChunks.values())scene.remove(g);activeChunks.clear();obstaclesByChunk.clear();treeRecords=[];updateChunks();restoreShelters()}
 const sensitivityInput=$('lookSensitivity');if(sensitivityInput){try{lookSensitivity=Math.max(.4,Math.min(1.8,(Number(localStorage.getItem('quietWoods.lookSensitivity'))||100)/100));sensitivityInput.value=String(Math.round(lookSensitivity*100))}catch{}sensitivityInput.addEventListener('input',()=>{lookSensitivity=Number(sensitivityInput.value)/100;try{localStorage.setItem('quietWoods.lookSensitivity',String(sensitivityInput.value))}catch{}})}
 
-function restoreShelters(){for(const b of builtShelters){const g=new THREE.Group();g.position.set(b.x,terrain(b.x,b.z),b.z);const m=new THREE.MeshStandardMaterial({color:0x59432e,roughness:.96});for(const [x,y,z,sx,sy,sz,rz] of [[-1,.8,0,.16,1.6,.16,0],[1,.8,0,.16,1.6,.16,0],[0,1.55,0,2.2,.16,.16,.55],[0,.08,-.85,2,.14,.14,0],[0,.08,.85,2,.14,.14,0]]){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);o.rotation.z=rz;g.add(o)}scene.add(g)}}
+function restoreShelters(){clearShelterVisuals();for(const b of builtShelters)drawShelter(b.x,b.z)}
 const arms=new THREE.Group();camera.add(arms);arms.position.set(.34,-.42,-.57);arms.visible=false;
 const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.48,4,7),new THREE.MeshStandardMaterial({color:0x33483e,roughness:1}));sleeve.rotation.z=-.42;sleeve.position.set(0,-.04,0);arms.add(sleeve);
 const hand=new THREE.Mesh(new THREE.SphereGeometry(.105,10,8),new THREE.MeshStandardMaterial({color:0xb78d6e,roughness:1}));hand.position.set(-.04,-.29,-.03);arms.add(hand);
@@ -563,6 +579,9 @@ $('copyRoom').onclick=copyInvite;
 $('shareRoom').onclick=async()=>{const url=roomInvite||makeInviteUrl($('roomCode').textContent);if(navigator.share){try{await navigator.share({title:'Тихий лес — пойдём вместе',text:'Заходи ко мне в комнату. Открой ссылку и нажми «Войти к другу».',url})}catch(e){if(e.name!=='AbortError')copyInvite()}}else await copyInvite()};
 $('openSecondCopy').onclick=()=>{const url=roomInvite||makeInviteUrl($('roomCode').textContent);const tab=window.open(url,'_blank');if(tab){toast('Вторая копия открыта. На ней нажми «Войти к другу».')}else{toast('Браузер заблокировал вкладку — скопируй ссылку выше.');copyInvite()}};
 function failNetwork(message){$('menuStatus').textContent=message;setStatus('Нет соединения','#d18d70');toast(message)}
+function sendWorldSnapshot(c){
+ try{c.send({type:'worldSnapshot',worldDay,dayTime,weather,removedTrees:[...removedTrees].slice(-500),searched:[...searchedCells].slice(-500),builtShelters:builtShelters.slice(-100)})}catch(e){}
+}
 function addChatMessage(name,message,self){
  const line=document.createElement('div');line.className='chatLine'+(self?' self':'');
  const b=document.createElement('b');b.textContent=name;line.appendChild(b);line.appendChild(document.createTextNode(message));
@@ -583,10 +602,22 @@ function attachConnection(c){if(connection&&connection!==c){c.close();return}con
  let openTimer=setTimeout(()=>{if(!c.open){setStatus('Нет ответа от комнаты','#d18d70');toast('Не удалось подключиться за 18 секунд. Проверь ссылку и интернет.');$('join').disabled=false;$('menuStatus').textContent='Подключение не удалось. Попробуй ещё раз.';try{c.close()}catch{}}},18000);
  c.on('open',()=>{clearTimeout(openTimer);if(netRole==='host'){setStatus('Игрок подключается…','#dfc17f')}else{try{c.send({type:'hello',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw});setStatus('Связь установлена, ждём ответ…','#dfc17f')}catch(e){setStatus('Не удалось отправить приветствие','#d18d70');toast('Ошибка отправки данных: '+(e.message||'связь'))}}});
  c.on('data',packet=>{if(!packet||typeof packet!=='object')return;
-  if(packet.type==='treeRemoved'&&typeof packet.id==='string'){removedTrees.add(packet.id);savePlayerState(true)}
-  if(packet.type==='hello'&&netRole==='host'){createRemote(packet.name||'Друг',packet.profile||{});remoteTarget={x:Number(packet.x)||px+2,z:Number(packet.z)||pz+2,yaw:Number(packet.yaw)||0};c.send({type:'welcome',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw});setStatus('Друг подключён','#8cc58c');toast(`${remoteName} присоединился`)}
+  if(packet.type==='treeRemoved'&&typeof packet.id==='string'){removedTrees.add(packet.id);const t=treeRecords.find(v=>v.id===packet.id);if(t)rebuildChunk(Math.floor(t.wx/CHUNK),Math.floor(t.wz/CHUNK));savePlayerState(true)}
+  if(packet.type==='hello'&&netRole==='host'){createRemote(packet.name||'Друг',packet.profile||{});remoteTarget={x:Number(packet.x)||px+2,z:Number(packet.z)||pz+2,yaw:Number(packet.yaw)||0};c.send({type:'welcome',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw});sendWorldSnapshot(c);setStatus('Друг подключён','#8cc58c');toast(`${remoteName} присоединился`)}
   else if(packet.type==='welcome'&&netRole==='guest'){createRemote(packet.name||'Хозяин',packet.profile||{});remoteTarget={x:Number(packet.x)||0,z:Number(packet.z)||0,yaw:Number(packet.yaw)||0};if(!hasLocalSave){px=(packet.x||0)+2.4;pz=(packet.z||0)+1.4}setStatus('Вы вместе в лесу','#8cc58c');$('join').disabled=false;$('menuStatus').textContent='Соединение установлено. Приятной игры!';savePlayerState(true);startWorld();toast('Подключение установлено!')}
   else if(packet.type==='state'){if(!remote)createRemote(packet.name||'Друг',packet.profile||{});if(packet.name&&packet.name!==remoteName)createRemote(packet.name,packet.profile||{});remoteTarget={x:Number(packet.x)||0,z:Number(packet.z)||0,yaw:Number(packet.yaw)||0};if(netRole==='guest'){const incomingDay=Number.isFinite(packet.worldDay)?packet.worldDay:worldDay;const seasonChanged=incomingDay!==worldDay;worldDay=incomingDay;if(Number.isFinite(packet.dayTime))dayTime=packet.dayTime;if(typeof packet.weather==='string')weather=packet.weather;if(seasonChanged){seasonIndex=-1;applySeason()}}}
+   else if(packet.type==='worldSnapshot'&&netRole==='guest'){
+  if(Number.isFinite(packet.worldDay))worldDay=packet.worldDay;if(Number.isFinite(packet.dayTime))dayTime=packet.dayTime;if(typeof packet.weather==='string')weather=packet.weather;
+  removedTrees.clear();for(const id of Array.isArray(packet.removedTrees)?packet.removedTrees:[])if(typeof id==='string')removedTrees.add(id);
+  searchedCells.clear();for(const id of Array.isArray(packet.searched)?packet.searched:[])if(typeof id==='string')searchedCells.add(id);
+  builtShelters.length=0;for(const b of Array.isArray(packet.builtShelters)?packet.builtShelters:[])if(Number.isFinite(b.x)&&Number.isFinite(b.z))builtShelters.push({x:b.x,z:b.z});
+  seasonIndex=-1;applySeason();restoreShelters();
+  for(const key of [...activeChunks.keys()]){const parts=key.split(',').map(Number);rebuildChunk(parts[0],parts[1])}
+  savePlayerState(true);toast('Состояние общего мира синхронизировано');
+ }
+   else if(packet.type==='shelterBuilt'&&Number.isFinite(packet.x)&&Number.isFinite(packet.z)){
+    if(!builtShelters.some(b=>Math.hypot(b.x-packet.x,b.z-packet.z)<.5)){builtShelters.push({x:packet.x,z:packet.z});drawShelter(packet.x,packet.z);savePlayerState(true);toast('Друг построил укрытие')}
+   }
    else if(packet.type==='searched'&&typeof packet.id==='string'){searchedCells.add(packet.id);savePlayerState(true)}else if(packet.type==='chat'){addChatMessage(packet.name||'Друг',String(packet.text||'').slice(0,120),false)}else if(packet.type==='rest'&&Number.isFinite(packet.dayTime)){dayTime=packet.dayTime;toast('Друг устроил привал. Наступило утро')}
  });
  c.on('close',()=>{clearTimeout(openTimer);setStatus('Соединение закрыто','#d18d70');$('join').disabled=false;toast('Соединение закрыто. Можно попробовать снова.')});c.on('error',e=>{clearTimeout(openTimer);setStatus('Ошибка связи','#d18d70');$('join').disabled=false;$('menuStatus').textContent='Ошибка P2P: '+(e.message||'проверь интернет');toast('Ошибка P2P: '+(e.message||'связь'))});
