@@ -232,6 +232,46 @@ const LOW_SPEC=MOBILE;
 let lastFrame=0;
 const scene=new THREE.Scene();
 const skyCanvas=document.createElement('canvas');skyCanvas.width=1024;skyCanvas.height=512;const skyCtx=skyCanvas.getContext('2d');const skyGrad=skyCtx.createLinearGradient(0,0,0,512);skyGrad.addColorStop(0,'#426b91');skyGrad.addColorStop(.42,'#91b5c5');skyGrad.addColorStop(.76,'#d0d5c9');skyGrad.addColorStop(1,'#e1d7c3');skyCtx.fillStyle=skyGrad;skyCtx.fillRect(0,0,1024,512);let skySeed=1837;const skyRand=()=>{skySeed=(skySeed*1664525+1013904223)>>>0;return skySeed/4294967296};skyCtx.save();skyCtx.filter='blur(19px)';for(let i=0;i<42;i++){const x=skyRand()*1024,y=175+skyRand()*170,rx=35+skyRand()*95,ry=7+skyRand()*19;skyCtx.fillStyle='rgba(245,245,232,.075)';skyCtx.beginPath();skyCtx.ellipse(x,y,rx,ry,0,0,Math.PI*2);skyCtx.fill()}skyCtx.restore();const skyTexture=new THREE.CanvasTexture(skyCanvas);skyTexture.mapping=THREE.EquirectangularReflectionMapping;skyTexture.colorSpace=THREE.SRGBColorSpace;scene.background=skyTexture;scene.fog=new THREE.FogExp2(0xaeb8aa,MOBILE?.0095:.0068);
+const skyStars=Array.from({length:MOBILE?180:520},()=>({x:skyRand()*1024,y:skyRand()*270,r:.45+skyRand()*1.25,alpha:.35+skyRand()*.65,phase:skyRand()*6.28}));
+const skyClouds=Array.from({length:46},()=>({x:skyRand()*1024,y:140+skyRand()*190,rx:25+skyRand()*85,ry:6+skyRand()*18,alpha:.025+skyRand()*.055}));
+let lastSkyUpdate=0;
+function mixHex(a,b,t){
+ const ar=(a>>16)&255,ag=(a>>8)&255,ab=a&255,br=(b>>16)&255,bg=(b>>8)&255,bb=b&255;
+ return ((Math.round(ar+(br-ar)*t)<<16)|(Math.round(ag+(bg-ag)*t)<<8)|Math.round(ab+(bb-ab)*t))>>>0;
+}
+function updateSkyTexture(now){
+ if(now-lastSkyUpdate<1400)return;lastSkyUpdate=now;
+ const hour=((dayTime%24)+24)%24,sun=Math.max(0,Math.sin((hour-6)/12*Math.PI));
+ const dawn=Math.max(0,1-Math.abs(hour-6)/2.8),dusk=Math.max(0,1-Math.abs(hour-18)/2.8),warm=Math.max(dawn,dusk)*.82,night=1-sun;
+ const top=mixHex(0x071325,0x4c7899,sun),horizon=mixHex(0x142137,0xd7d8ca,sun);
+ const warmTop=mixHex(top,0x9d5d50,warm*.42),warmHorizon=mixHex(horizon,0xe29b70,warm);
+ const weatherTint=weather==='Туман'?0xbac2be:weather==='Дождь'?0x657785:weather==='Снег'?0xc1ced0:weather==='Облачно'?0x8999a0:0xffffff;
+ const finalTop=mixHex(warmTop,weatherTint,weather==='Ясно'?0:.24),finalHorizon=mixHex(warmHorizon,weatherTint,weather==='Ясно'?0:.2);
+ const grad=skyCtx.createLinearGradient(0,0,0,512);grad.addColorStop(0,'#'+finalTop.toString(16).padStart(6,'0'));grad.addColorStop(.52,'#'+mixHex(finalTop,finalHorizon,.5).toString(16).padStart(6,'0'));grad.addColorStop(1,'#'+finalHorizon.toString(16).padStart(6,'0'));
+ skyCtx.clearRect(0,0,1024,512);skyCtx.fillStyle=grad;skyCtx.fillRect(0,0,1024,512);
+ skyCtx.save();skyCtx.filter='blur(17px)';
+ const cloudOpacity=weather==='Дождь'?.24:weather==='Туман'?.2:weather==='Снег'?.19:weather==='Облачно'?.15:.07;
+ for(const c of skyClouds){skyCtx.fillStyle='rgba(239,244,237,'+(c.alpha*cloudOpacity*10)+')';skyCtx.beginPath();skyCtx.ellipse(c.x,c.y,c.rx,c.ry,0,0,Math.PI*2);skyCtx.fill()}
+ skyCtx.restore();
+ const starAlpha=Math.max(0,night-.14);
+ if(starAlpha>.01){for(const st of skyStars){const twinkle=.55+.45*Math.sin(now*.0015+st.phase);skyCtx.globalAlpha=starAlpha*st.alpha*twinkle;skyCtx.fillStyle='#e7efff';skyCtx.beginPath();skyCtx.arc(st.x,st.y,st.r,0,Math.PI*2);skyCtx.fill();if(st.r>1.3){skyCtx.globalAlpha*=.35;skyCtx.fillRect(st.x-.04,st.y-3, .08,6);skyCtx.fillRect(st.x-3,st.y-.04,6,.08)}}}
+ skyCtx.globalAlpha=1;
+ if(sun>.03){
+  const sunX=((hour-6)/24*1024+1024)%1024,sunY=265-sun*175;
+  const glow=skyCtx.createRadialGradient(sunX,sunY,5,sunX,sunY,100);glow.addColorStop(0,'rgba(255,230,184,.8)');glow.addColorStop(.25,'rgba(255,196,142,.22)');glow.addColorStop(1,'rgba(255,196,142,0)');
+  skyCtx.fillStyle=glow;skyCtx.beginPath();skyCtx.arc(sunX,sunY,100,0,Math.PI*2);skyCtx.fill();
+  skyCtx.fillStyle='#ffe4b2';skyCtx.beginPath();skyCtx.arc(sunX,sunY,18,0,Math.PI*2);skyCtx.fill();
+ }else{
+  const moonX=((hour+6)/24*1024+1024)%1024,moonY=145+Math.sin(hour*.4)*22;
+  const glow=skyCtx.createRadialGradient(moonX,moonY,4,moonX,moonY,90);glow.addColorStop(0,'rgba(220,231,236,.36)');glow.addColorStop(1,'rgba(220,231,236,0)');
+  skyCtx.fillStyle=glow;skyCtx.beginPath();skyCtx.arc(moonX,moonY,90,0,Math.PI*2);skyCtx.fill();
+  skyCtx.fillStyle='#dce5e7';skyCtx.beginPath();skyCtx.arc(moonX,moonY,13,0,Math.PI*2);skyCtx.fill();
+  skyCtx.fillStyle='rgba(129,149,154,.25)';skyCtx.beginPath();skyCtx.arc(moonX-4,moonY-3,3,0,Math.PI*2);skyCtx.arc(moonX+4,moonY+5,2,0,Math.PI*2);skyCtx.fill();
+ }
+ skyTexture.needsUpdate=true;
+ scene.fog.color.setHex(mixHex(finalHorizon,weatherTint,weather==='Туман'?.18:.08));
+ scene.fog.density=weather==='Туман'?(MOBILE?.016:.011):weather==='Дождь'?(MOBILE?.012:.008):MOBILE?.0095:.0068;
+}
 const camera=new THREE.PerspectiveCamera(MOBILE?68:74,innerWidth/innerHeight,.08,MOBILE?155:260);camera.rotation.order='YXZ';
 const torchLight=new THREE.PointLight(0xffd7a1,0,17,2);torchLight.position.set(.22,-.16,-.38);camera.add(torchLight);let torchOn=false;
 const torchProp=new THREE.Group();torchProp.position.set(.42,-.34,-.62);torchProp.rotation.set(-.15,0,-.13);
@@ -1005,7 +1045,7 @@ function animate(){requestAnimationFrame(animate);const now=performance.now();if
  }
  arms.position.y=-.42+(moving?Math.sin(walkClock)*.018:0);
  if(remote&&remoteTarget){const a=1-Math.exp(-dt*11);remote.position.x=THREE.MathUtils.lerp(remote.position.x,remoteTarget.x,a);remote.position.z=THREE.MathUtils.lerp(remote.position.z,remoteTarget.z,a);remote.position.y=THREE.MathUtils.lerp(remote.position.y,terrain(remote.position.x,remote.position.z)+(remoteTarget.jumpY||0),a);remote.scale.y=THREE.MathUtils.lerp(remote.scale.y,remoteTarget.crouched?.72:1,a);remote.rotation.y=remoteTarget.yaw;const motion=remote.userData.motion;if(motion){motion.phase+=dt*(remoteTarget.sprinting?14:remoteTarget.moving?9:0);const swing=remoteTarget.moving?Math.sin(motion.phase)*.48:0;motion.legs[0].rotation.x=swing;motion.legs[1].rotation.x=-swing;motion.arms[0].rotation.x=-swing*.52;motion.arms[1].rotation.x=swing*.52}}
- updateSurvival(dt,now);updateChunks();updatePondFish(dt,now);updateWildlife(dt,now);updateSnow(dt,now);updateRain(dt,now);if(now-lastHintUpdate>220){lastHintUpdate=now;updateInteractionHint()}if(torchOn){torchProp.visible=!thirdPerson;torchFlame.scale.y=1+Math.sin(now*.023)*.14;torchCore.scale.y=.9+Math.sin(now*.031)*.12;torchLight.intensity=thirdPerson?0:3.0+Math.sin(now*.017)*.32;if(localAvatar?.userData.torch){localAvatar.userData.torch.visible=true;localAvatar.userData.torchFlame.scale.y=1+Math.sin(now*.023)*.14;localAvatar.userData.torchCore.scale.y=.9+Math.sin(now*.031)*.12;localAvatar.userData.torchLight.intensity=2.2+Math.sin(now*.017)*.24}}else if(localAvatar?.userData.torch){localAvatar.userData.torch.visible=false;localAvatar.userData.torchLight.intensity=0}for(const ripple of waterRipples){const scale=.78+Math.sin(now*.0014+ripple.phase)*.18;ripple.mesh.scale.set(scale,scale,scale);ripple.mesh.material.opacity=.11+scale*.08}for(const sh of windShaders)sh.uniforms.uForestWindTime.value=now*.00032;campfire.position.y=terrain(0,0);for(const f of fireVisuals){f.flame.scale.y=.92+Math.sin(now*.012+f.phase)*.15;f.core.scale.y=.88+Math.sin(now*.017+f.phase)*.12;f.light.intensity=1.8+Math.sin(now*.014+f.phase)*.3}flame.scale.y=.92+Math.sin(now*.012)*.13;flame.rotation.y=now*.001;flameCore.scale.y=.88+Math.sin(now*.017)*.15;fireLight.intensity=2.0+Math.sin(now*.014)*.35;
+ updateSurvival(dt,now);updateSkyTexture(now);updateChunks();updatePondFish(dt,now);updateWildlife(dt,now);updateSnow(dt,now);updateRain(dt,now);if(now-lastHintUpdate>220){lastHintUpdate=now;updateInteractionHint()}if(torchOn){torchProp.visible=!thirdPerson;torchFlame.scale.y=1+Math.sin(now*.023)*.14;torchCore.scale.y=.9+Math.sin(now*.031)*.12;torchLight.intensity=thirdPerson?0:3.0+Math.sin(now*.017)*.32;if(localAvatar?.userData.torch){localAvatar.userData.torch.visible=true;localAvatar.userData.torchFlame.scale.y=1+Math.sin(now*.023)*.14;localAvatar.userData.torchCore.scale.y=.9+Math.sin(now*.031)*.12;localAvatar.userData.torchLight.intensity=2.2+Math.sin(now*.017)*.24}}else if(localAvatar?.userData.torch){localAvatar.userData.torch.visible=false;localAvatar.userData.torchLight.intensity=0}for(const ripple of waterRipples){const scale=.78+Math.sin(now*.0014+ripple.phase)*.18;ripple.mesh.scale.set(scale,scale,scale);ripple.mesh.material.opacity=.11+scale*.08}for(const sh of windShaders)sh.uniforms.uForestWindTime.value=now*.00032;campfire.position.y=terrain(0,0);for(const f of fireVisuals){f.flame.scale.y=.92+Math.sin(now*.012+f.phase)*.15;f.core.scale.y=.88+Math.sin(now*.017+f.phase)*.12;f.light.intensity=1.8+Math.sin(now*.014+f.phase)*.3}flame.scale.y=.92+Math.sin(now*.012)*.13;flame.rotation.y=now*.001;flameCore.scale.y=.88+Math.sin(now*.017)*.15;fireLight.intensity=2.0+Math.sin(now*.014)*.35;
  sun.position.set(px-34,terrain(px,pz)+42,pz-20);sun.target.position.set(px,terrain(px,pz),pz);
  if(connection&&connection.open&&now-lastSend>85){lastSend=now;try{connection.send({type:'state',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw,health,hunger,thirst,dayTime,worldDay,weather,jumpY:verticalOffset,crouched,moving,sprinting})}catch(e){}}
  if(connection&&connection.open&&now-lastPingAt>3000){lastPingAt=now;try{connection.send({type:'ping',sentAt:performance.now()})}catch(e){}}
