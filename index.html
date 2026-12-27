@@ -253,6 +253,8 @@ const matDeer=new THREE.MeshStandardMaterial({color:0x8e6949,roughness:1});
 const matDeerLight=new THREE.MeshStandardMaterial({color:0xc2a17a,roughness:1});
 const matRabbit=new THREE.MeshStandardMaterial({color:0x969184,roughness:1});
 const matRabbitLight=new THREE.MeshStandardMaterial({color:0xd9d0bc,roughness:1});
+const matBerry=new THREE.MeshStandardMaterial({color:0xa72d39,roughness:.48});
+const matBerryDark=new THREE.MeshStandardMaterial({color:0x7d2633,roughness:.48});
 const matWater=new THREE.MeshPhysicalMaterial({color:0x39747b,roughness:.22,metalness:.08,transparent:true,opacity:.84,clearcoat:.65,clearcoatRoughness:.18,side:THREE.DoubleSide});
 const matShore=new THREE.MeshStandardMaterial({color:0x776b4d,roughness:1});
 const matLily=new THREE.MeshStandardMaterial({color:0x4c7147,roughness:.9,side:THREE.DoubleSide});
@@ -405,7 +407,7 @@ function makeChunk(cx,cz){
   const node=new THREE.Group();node.position.set(fx,terrain(fx,fz),fz);node.rotation.y=rand()*6.28;
   if(kind==='berries'){
    const bush=new THREE.Mesh(new THREE.IcosahedronGeometry(.36,1),matBush);bush.position.y=.26;bush.scale.set(1,.72,.92);bush.castShadow=true;node.add(bush);
-   for(let bi=0;bi<6;bi++){const a=bi*Math.PI*2/6,berry=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),new THREE.MeshStandardMaterial({color:bi%2?0xa72d39:0x7d2633,roughness:.48}));berry.position.set(Math.cos(a)*.23,.32+(bi%3)*.1,Math.sin(a)*.23);node.add(berry)}
+   for(let bi=0;bi<6;bi++){const a=bi*Math.PI*2/6,berry=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),bi%2?matBerryDark:matBerry);berry.position.set(Math.cos(a)*.23,.32+(bi%3)*.1,Math.sin(a)*.23);node.add(berry)}
   }else{
    for(let bi=0;bi<3;bi++){const branch=new THREE.Mesh(new THREE.CylinderGeometry(.035,.052,.78,6),matTrunk);branch.rotation.z=Math.PI/2+(rand()-.5)*.24;branch.rotation.y=bi*.7;branch.position.set((bi-1)*.06,.08+bi*.025,(bi-1)*.13);branch.castShadow=true;node.add(branch)}
   }
