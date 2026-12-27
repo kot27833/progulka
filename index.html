@@ -207,7 +207,7 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
 <div id="stickBase"><div class="stick-ring"></div><div id="stickKnob"></div></div>
 <button id="sprint">БЕГ</button><button id="camp">↶ К КОСТРУ</button>
 <button id="gather" class="surv-action">СБОР / ПРУД</button><button id="eat" class="surv-action">СЪЕСТЬ ЯГОДЫ</button><button id="drink" class="surv-action">ВЫПИТЬ ВОДУ</button>
-<div id="extraActions"><button id="chopBtn">РУБИТЬ</button><button id="craftBtn">КРАФТ</button><button id="buildBtn">СТРОИТЬ</button><button id="mapBtn">КАРТА</button><button id="torchBtn">ФАКЕЛ</button><button id="viewBtn">3-Е ЛИЦО</button><button id="jumpBtn">ПРЫЖОК</button><button id="crouchBtn">ПРИСЕСТЬ</button><button id="restBtn">ОТДОХНУТЬ</button><button id="chatAction">ЧАТ</button><button id="pauseAction">МЕНЮ</button></div>
+<div id="extraActions"><button id="chopBtn">РУБИТЬ</button><button id="craftBtn">КРАФТ</button><button id="buildBtn">СТРОИТЬ</button><button id="mapBtn">КАРТА</button><button id="torchBtn">ФАКЕЛ</button><button id="fishBtn">РЫБАЛКА</button><button id="cookBtn">ГОТОВИТЬ</button><button id="viewBtn">3-Е ЛИЦО</button><button id="jumpBtn">ПРЫЖОК</button><button id="crouchBtn">ПРИСЕСТЬ</button><button id="restBtn">ОТДОХНУТЬ</button><button id="chatAction">ЧАТ</button><button id="pauseAction">МЕНЮ</button></div>
 <div id="chatPanel"><div id="chatCard"><div class="chatHead"><b>ЧАТ ПУТЕШЕСТВЕННИКОВ</b><button id="closeChat">✕</button></div><div id="chatLog" aria-live="polite"></div><div class="chatCompose"><input id="chatInput" maxlength="120" placeholder="Напиши сообщение…" autocomplete="off"><button id="sendChat">ОТПРАВИТЬ</button></div><div class="chatNote">Чат доступен участникам твоей комнаты.</div></div></div><div id="gamePanel"><div id="gamePanelCard"></div></div>
 <div id="interactionHint" aria-live="polite"></div><div id="toast"></div>
 <div id="menu"><div id="menuCard">
@@ -472,9 +472,9 @@ let px=0,pz=0,yaw=0,pitch=0,started=false,walkClock=0,velocityX=0,velocityZ=0,ve
 const SAVE_PREFIX='quietWoods.save.v2.',OWNER_ROOM_KEY='quietWoods.ownerRoom.v2';
 let currentSaveKey=SAVE_PREFIX+'solo',hasLocalSave=false,lastSaveAt=0,lookSensitivity=1;
 let health=100,hunger=100,thirst=100,stamina=100,temperature=20,dayTime=9.5,weather='Ясно',weatherTimer=0,axeDurability=0;
-const inventory={berries:2,water:2,wood:0,stone:0,branches:0,bandages:0,torches:0},searchedCells=new Set(),removedTrees=new Set(),harvestedNodes=new Set(),builtShelters=[],shelterVisuals=[],builtFires=[],fireVisuals=[];
+const inventory={berries:2,water:2,wood:0,stone:0,branches:0,bandages:0,torches:0,rod:0,fishRaw:0,fishCooked:0},searchedCells=new Set(),removedTrees=new Set(),harvestedNodes=new Set(),builtShelters=[],shelterVisuals=[],builtFires=[],fireVisuals=[];
 let treeRecords=[];const visitedCells=new Set();
-let survivalHudAt=0;
+let survivalHudAt=0,lastFishingAt=0,lastRemoteFishingAt=0;
 function updateWildlife(dt,now){
  for(const a of wildlifeNodes){const distance=Math.hypot(px-a.x,pz-a.z);if(distance>65)continue;a.turn-=dt;
   if(distance<(a.type==='deer'?14:8)){a.heading=Math.atan2(a.z-pz,a.x-px);a.turn=.65}
@@ -488,7 +488,7 @@ function updateWildlife(dt,now){
 }
 function renderSurvivalHUD(){
  for(const [key,value] of [['health',health],['hunger',hunger],['thirst',thirst],['stamina',stamina]]){$(key+'Fill').style.width=Math.max(0,Math.min(100,value))+'%';$(key+'Value').textContent=Math.round(value)}
- $('inventoryText').textContent=`Ягоды ${inventory.berries} · Вода ${inventory.water} · Дерево ${inventory.wood} · Камни ${inventory.stone} · Ветки ${inventory.branches} · Повязки ${inventory.bandages} · Факелы ${inventory.torches} · Топор ${axeDurability}`;
+ $('inventoryText').textContent=`Ягоды ${inventory.berries} · Вода ${inventory.water} · Дерево ${inventory.wood} · Камни ${inventory.stone} · Ветки ${inventory.branches} · Повязки ${inventory.bandages} · Факелы ${inventory.torches} · Удочка ${inventory.rod?'есть':'нет'} · Рыба ${inventory.fishRaw} сырая / ${inventory.fishCooked} готовая · Топор ${axeDurability}`;
 }
 function removeForageNode(id){
  harvestedNodes.add(id);const node=forageNodes.find(v=>v.id===id);
@@ -540,7 +540,36 @@ function searchSupplies(){
  searchedCells.add(id);const reward=calculateSearchReward(cx,cz);grantSearchReward(reward);savePlayerState(true);
  if(connection&&connection.open)try{connection.send({type:'searched',id})}catch(e){}
 }
+function eatFood(){
+ if(inventory.fishCooked>0){inventory.fishCooked--;hunger=Math.min(100,hunger+62);health=Math.min(100,health+10);toast('Съел приготовленную рыбу: +62 голода, +10 здоровья')}
+ else{eatBerries();return}
+ renderSurvivalHUD();savePlayerState(true);
+}
 function eatBerries(){if(inventory.berries<1){toast('Нет ягод. Поищи припасы в лесу.');return}inventory.berries--;hunger=Math.min(100,hunger+34);health=Math.min(100,health+3);renderSurvivalHUD();savePlayerState(true);toast('Съел ягоды. Голод отступил.')}
+function nearCookingFire(){
+ return Math.hypot(px,pz)<3.8||builtFires.some(b=>Math.hypot(px-b.x,pz-b.z)<3.8);
+}
+function cookFish(){
+ if(inventory.fishRaw<1){toast('Нет сырой рыбы');return}
+ if(!nearCookingFire()){toast('Для готовки нужен костёр поблизости');return}
+ inventory.fishRaw--;inventory.fishCooked++;renderSurvivalHUD();savePlayerState(true);
+ if(connection&&connection.open)try{connection.send({type:'chat',name:'Лес',text:playerName()+' приготовил(а) рыбу у костра'})}catch(e){}
+ toast('Рыба приготовлена. Её можно съесть кнопкой «СЪЕСТЬ».');
+}
+function fishAtPond(){
+ if(!inventory.rod){toast('Сначала сделай удочку в меню крафта');return}
+ let pond=null,distance=Infinity;for(const w of waterSources){const d=Math.hypot(px-w.x,pz-w.z);if(d<w.r+2.2&&d<distance){pond=w;distance=d}}
+ if(!pond){toast('Рыбачить можно только у лесного пруда');return}
+ const now=performance.now();if(now-lastFishingAt<3500){toast('Подожди немного перед следующим забросом');return}lastFishingAt=now;
+ if(netRole==='guest'){
+  if(!connection||!connection.open){toast('Нет связи с хозяином мира');return}
+  try{connection.send({type:'fishRequest',x:px,z:pz});toast('Забросил удочку…')}catch(e){toast('Не удалось отправить заброс')}
+  return;
+ }
+ if(Math.random()<.72){const amount=Math.random()<.18?2:1;inventory.fishRaw+=amount;toast('Поймал рыбу ×'+amount+'! Поджарь её у костра.')}
+ else toast('Рыба не клюнула. Попробуй ещё раз.');
+ renderSurvivalHUD();savePlayerState(true);
+}
 function drinkWater(){if(inventory.water<1){toast('Нет воды. Поищи припасы в лесу.');return}inventory.water--;thirst=Math.min(100,thirst+43);renderSurvivalHUD();savePlayerState(true);toast('Ты попил воды.')}
 function updateSurvival(dt,now){
  if(!started)return;
@@ -570,6 +599,7 @@ function restAtCamp(){
  toast('Ты отдохнул. Наступило утро.');
 }
 function craftItem(item){
+ if(item==='rod'){if(inventory.rod){toast('У тебя уже есть удочка');return}if(inventory.wood<2||inventory.branches<3){toast('Для удочки нужно 2 древесины и 3 ветки');return}inventory.wood-=2;inventory.branches-=3;inventory.rod=1;toast('Удочка готова. Ищи пруд и нажми G или РЫБАЛКА.')}
  if(item==='axe'){if(axeDurability>0){toast('У тебя уже есть топор');return}if(inventory.stone<3||inventory.branches<2){toast('Нужно 3 камня и 2 ветки');return}inventory.stone-=3;inventory.branches-=2;axeDurability=10;toast('Сделан каменный топор · 10 ударов')}
  if(item==='bandage'){if(inventory.berries<2||inventory.branches<1){toast('Нужно 2 ягоды и 1 ветка');return}inventory.berries-=2;inventory.branches--;inventory.bandages++;toast('Сделана повязка')}
  if(item==='torch'){if(inventory.wood<1||inventory.branches<2){toast('Для факела нужна 1 древесина и 2 ветки');return}inventory.wood--;inventory.branches-=2;inventory.torches++;toast('Сделан факел. Нажми T или кнопку ФАКЕЛ.')}
@@ -610,7 +640,7 @@ function openGamePanel(kind){
  const panel=$('gamePanel'),card=$('gamePanelCard');panel.classList.add('visible');
  if(kind==='pause'){card.innerHTML='<h2>Пауза</h2><p>Мир и инвентарь сохраняются автоматически. Онлайн-комната остаётся открытой, пока эта вкладка не закрыта.</p><div class="panelGrid"><button id="resumeGame">ПРОДОЛЖИТЬ</button><button id="returnMenu">ВЕРНУТЬСЯ В МЕНЮ</button><button id="pauseRooms">КОМНАТЫ И ПОДКЛЮЧЕНИЕ</button><button id="saveNow">СОХРАНИТЬ МИР</button></div><button class="panelClose">ЗАКРЫТЬ</button>';card.querySelector('#resumeGame').onclick=()=>startWorld();card.querySelector('#returnMenu').onclick=returnToMainMenu;card.querySelector('#pauseRooms').onclick=()=>openGamePanel('rooms');card.querySelector('#saveNow').onclick=()=>{savePlayerState(true);toast('Мир сохранён')};}
  else if(kind==='rooms'){card.innerHTML='<h2>Комнаты и подключение</h2><p><b>Быстрое подключение:</b> создай комнату, отправь другу ссылку — он откроет её и подключится автоматически.</p><div class="panelGrid"><button id="createRoomNow">＋ СОЗДАТЬ КОМНАТУ</button><button id="joinByCode">ВВЕСТИ КОД / ССЫЛКУ</button><button id="copyCurrentRoom">КОПИРОВАТЬ ССЫЛКУ</button><button id="secondCopyNow">ВТОРАЯ КОПИЯ НА ЭТОМ ТЕЛЕФОНЕ</button></div><p style="margin-top:13px">Бесплатные варианты: <b>Peer-to-peer по приглашению</b> (работает через интернет, без оплаты сервера) и <b>одиночная игра</b>. Публичный список случайных комнат пока недоступен: для него нужен отдельный постоянно работающий каталог комнат. LAN-поиск в обычной веб-странице браузер не разрешает.</p><button class="panelClose">ЗАКРЫТЬ</button>';card.querySelector('#createRoomNow').onclick=()=>{$('gamePanel').classList.remove('visible');$('menu').style.display='flex';$('host').click()};card.querySelector('#joinByCode').onclick=()=>{ $('gamePanel').classList.remove('visible');$('menu').style.display='flex';$('roomInput').focus();$('menuStatus').textContent='Вставь приглашение или короткий код в поле подключения.'};card.querySelector('#copyCurrentRoom').onclick=()=>{if(roomInvite)copyInvite();else toast('Сначала создай комнату')};card.querySelector('#secondCopyNow').onclick=()=>{if(roomInvite)$('openSecondCopy').click();else toast('Сначала создай комнату')};}
- else if(kind==='craft'){card.innerHTML='<h2>Крафт</h2><p>Создавай инструменты и предметы из найденных ресурсов.</p><div class="panelGrid"><button data-craft="axe">Каменный топор<br>3 камня + 2 ветки</button><button data-craft="bandage">Повязка<br>2 ягоды + 1 ветка</button><button data-craft="fire">Набор костра<br>4 древесины + 2 камня</button><button data-craft="torch">Факел<br>1 древесина + 2 ветки</button><button id="useBandage">Использовать повязку</button></div><button class="panelClose">ЗАКРЫТЬ</button>';card.querySelectorAll('[data-craft]').forEach(b=>b.onclick=()=>craftItem(b.dataset.craft));card.querySelector('#useBandage').onclick=useBandage;}
+ else if(kind==='craft'){card.innerHTML='<h2>Крафт</h2><p>Создавай инструменты и предметы из найденных ресурсов.</p><div class="panelGrid"><button data-craft="axe">Каменный топор<br>3 камня + 2 ветки</button><button data-craft="bandage">Повязка<br>2 ягоды + 1 ветка</button><button data-craft="fire">Набор костра<br>4 древесины + 2 камня</button><button data-craft="torch">Факел<br>1 древесина + 2 ветки</button><button data-craft="rod">Удочка<br>2 древесины + 3 ветки</button><button id="useBandage">Использовать повязку</button></div><button class="panelClose">ЗАКРЫТЬ</button>';card.querySelectorAll('[data-craft]').forEach(b=>b.onclick=()=>craftItem(b.dataset.craft));card.querySelector('#useBandage').onclick=useBandage;}
  else if(kind==='build'){card.innerHTML='<h2>Строительство</h2><p>Небольшое деревянное укрытие защищает от ночного холода. Требуется 6 древесины и 3 ветки.</p><div class="panelGrid"><button id="placeShelter">ПОСТРОИТЬ УКРЫТИЕ</button><button id="placeFire">РАЗЖЕЧЬ КОСТЁР</button></div><button class="panelClose">ЗАКРЫТЬ</button>';card.querySelector('#placeShelter').onclick=placeShelter;card.querySelector('#placeFire').onclick=placeFire;}
  else if(kind==='map'){card.innerHTML='<h2>Карта местности</h2><p>Схема окрестностей и положение путника.</p><canvas id="worldMap" width="512" height="512"></canvas><button class="panelClose">ЗАКРЫТЬ</button>';drawWorldMap();}
  card.querySelector('.panelClose').onclick=()=>panel.classList.remove('visible');
@@ -738,7 +768,7 @@ function createRemote(name,appearance={}){
 
 // ---------- Управление ----------
 const keys={};let joyX=0,joyY=0,sprintTouch=false;const coarse=matchMedia('(pointer:coarse)').matches||innerWidth<760;
-addEventListener('keydown',e=>{if(document.activeElement===$('chatInput')){if(e.key==='Escape')toggleChat(false);return}keys[e.key.toLowerCase()]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key.toLowerCase()==='f'&&started)goCampfire();if(e.key.toLowerCase()==='e'&&started)searchSupplies();if(e.key.toLowerCase()==='r'&&started)chopTree();if(e.key.toLowerCase()==='c'&&started)openGamePanel('craft');if(e.key.toLowerCase()==='m'&&started)openGamePanel('map');if(e.key.toLowerCase()==='v'&&started)toggleCrouch();if(e.key.toLowerCase()==='t'&&started)toggleTorch();if(e.key.toLowerCase()==='b'&&started)toggleViewMode();if(e.key.toLowerCase()==='z'&&started)restAtCamp();if(e.key===' '&&started){e.preventDefault();jumpPlayer()}if(e.key==='1'&&started)eatBerries();if(e.key==='2'&&started)drinkWater()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+addEventListener('keydown',e=>{if(document.activeElement===$('chatInput')){if(e.key==='Escape')toggleChat(false);return}keys[e.key.toLowerCase()]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key.toLowerCase()==='f'&&started)goCampfire();if(e.key.toLowerCase()==='e'&&started)searchSupplies();if(e.key.toLowerCase()==='r'&&started)chopTree();if(e.key.toLowerCase()==='c'&&started)openGamePanel('craft');if(e.key.toLowerCase()==='m'&&started)openGamePanel('map');if(e.key.toLowerCase()==='v'&&started)toggleCrouch();if(e.key.toLowerCase()==='t'&&started)toggleTorch();if(e.key.toLowerCase()==='b'&&started)toggleViewMode();if(e.key.toLowerCase()==='z'&&started)restAtCamp();if(e.key.toLowerCase()==='g'&&started)fishAtPond();if(e.key.toLowerCase()==='k'&&started)cookFish();if(e.key===' '&&started){e.preventDefault();jumpPlayer()}if(e.key==='1'&&started)eatFood();if(e.key==='2'&&started)drinkWater()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 let locked=false;document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);
 renderer.domElement.addEventListener('click',()=>{if(started&&!coarse&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.()});
 addEventListener('mousemove',e=>{if(locked&&started){yaw-=e.movementX*.0022;pitch-=e.movementY*.0019;pitch=THREE.MathUtils.clamp(pitch,-1.25,1.25)}});
@@ -756,9 +786,9 @@ function canStand(nx,nz){if(remote&&Math.hypot(nx-remote.position.x,nz-remote.po
 function toggleTorch(){if(inventory.torches<1){toast('Сделай факел в меню крафта');return}torchOn=!torchOn;torchProp.visible=torchOn&&!thirdPerson;torchLight.intensity=torchOn&&!thirdPerson?3.2:0;if(localAvatar?.userData.torch){localAvatar.userData.torch.visible=torchOn;localAvatar.userData.torchLight.intensity=torchOn?2.2:0}toast(torchOn?'Факел зажжён':'Факел погашен');savePlayerState(true)}
 function updateInteractionHint(){
  const el=$('interactionHint');if(!el)return;if(!started){el.style.display='none';return}
- let text='',nearest=null,dist=2.8;
+ let text='',nearest=null,dist=2.8;const fishButton=$('fishBtn'),cookButton=$('cookBtn');if(fishButton)fishButton.style.display=inventory.rod?'block':'none';if(cookButton)cookButton.style.display=inventory.fishRaw>0&&nearCookingFire()?'block':'none';
  for(const node of forageNodes){const d=Math.hypot(px-node.x,pz-node.z);if(d<dist){nearest=node;dist=d}}
- if(nearest)text=nearest.type==='berries'?'СОБРАТЬ ЯГОДЫ':'ПОДОБРАТЬ ВЕТКИ';
+ if(inventory.fishRaw>0&&nearCookingFire())text='ПРИГОТОВИТЬ РЫБУ';else if(inventory.rod&&waterSources.some(w=>Math.hypot(px-w.x,pz-w.z)<w.r+2.2))text='РЫБАЛКА · ЗАБРОС УДОЧКИ';else if(nearest)text=nearest.type==='berries'?'СОБРАТЬ ЯГОДЫ':'ПОДОБРАТЬ ВЕТКИ';
  else{
   let pond=null,pd=Infinity;for(const w of waterSources){const d=Math.hypot(px-w.x,pz-w.z);if(d<w.r+1.1&&d<pd){pond=w;pd=d}}
   if(pond)text='НАБРАТЬ ВОДУ У ПРУДА';
@@ -770,7 +800,7 @@ function jumpPlayer(){if(!started||!onGround)return;verticalVelocity=7.1;onGroun
 function toggleCrouch(){crouched=!crouched;toast(crouched?'Ты присел':'Ты встал')}
 function goCampfire(){px=0;pz=0;yaw=0;pitch=0;velocityX=velocityZ=0;toast('Вернулся к стартовому костру')}
 $('camp').addEventListener('click',goCampfire);$('torchBtn').addEventListener('click',toggleTorch);$('viewBtn').addEventListener('click',toggleViewMode);$('jumpBtn').addEventListener('click',jumpPlayer);$('crouchBtn').addEventListener('click',toggleCrouch);$('restBtn').addEventListener('click',restAtCamp);$('chatAction').addEventListener('click',()=>toggleChat());
- $('gather').addEventListener('click',searchSupplies);$('eat').addEventListener('click',eatBerries);$('drink').addEventListener('click',drinkWater);$('chopBtn').addEventListener('click',chopTree);$('craftBtn').addEventListener('click',()=>openGamePanel('craft'));$('buildBtn').addEventListener('click',()=>openGamePanel('build'));$('mapBtn').addEventListener('click',()=>openGamePanel('map'));$('pauseBtn').addEventListener('click',()=>openGamePanel('pause'));$('pauseAction').addEventListener('click',()=>openGamePanel('pause'));
+ $('gather').addEventListener('click',searchSupplies);$('eat').addEventListener('click',eatFood);$('drink').addEventListener('click',drinkWater);$('fishBtn').addEventListener('click',fishAtPond);$('cookBtn').addEventListener('click',cookFish);$('chopBtn').addEventListener('click',chopTree);$('craftBtn').addEventListener('click',()=>openGamePanel('craft'));$('buildBtn').addEventListener('click',()=>openGamePanel('build'));$('mapBtn').addEventListener('click',()=>openGamePanel('map'));$('pauseBtn').addEventListener('click',()=>openGamePanel('pause'));$('pauseAction').addEventListener('click',()=>openGamePanel('pause'));
 
 // ---------- Онлайн без игрового сервера: PeerJS + WebRTC ----------
 let peer=null,connection=null,netRole='solo',lastSend=0,roomInvite='',networkPing=0,lastPingAt=0;
