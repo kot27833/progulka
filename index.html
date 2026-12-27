@@ -495,7 +495,7 @@ function makeChunk(cx,cz){
    const water=new THREE.Mesh(new THREE.CircleGeometry(radius,40),matWater);water.rotation.x=-Math.PI/2;water.position.set(wx,level,wz);water.scale.y=.74;group.add(water);
    for(let ri=0;ri<2;ri++){const ripple=new THREE.Mesh(new THREE.RingGeometry(.24,.29,28),matWaterRipple);ripple.rotation.x=-Math.PI/2;ripple.position.set(wx+(ri?-.65:.6),level+.018,wz+(ri?.45:-.3));group.add(ripple);waterRipples.push({mesh:ripple,phase:rand()*6.28})}
    for(let li=0;li<3;li++){const angle=rand()*Math.PI*2,dist=rand()*radius*.52,pad=new THREE.Mesh(new THREE.CircleGeometry(.18+rand()*.1,9),matLily);pad.rotation.x=-Math.PI/2;pad.rotation.z=angle;pad.position.set(wx+Math.cos(angle)*dist,level+.025,wz+Math.sin(angle)*dist);group.add(pad)}
-   waterSources.push({id:key+':pond',x:wx,z:wz,r:radius});
+   waterSources.push({id:key+':pond',x:wx,z:wz,r:radius,level});
    for(let fi=0;fi<3;fi++){
     const fish=new THREE.Group(),body=new THREE.Mesh(pondFishBodyGeo,matPondFish),belly=new THREE.Mesh(pondFishBodyGeo,matPondFishBelly);
     body.scale.set(1.25,.62,.48);belly.scale.set(.82,.22,.38);belly.position.y=-.045;
@@ -575,7 +575,7 @@ function updatePlayerWaterRipple(now){
  const pond=waterSources.find(w=>Math.hypot(px-w.x,pz-w.z)<w.r*.72);
  playerWaterRipple.visible=!!pond&&onGround;
  if(!playerWaterRipple.visible)return;
- const pulse=.82+.13*Math.sin(now*.004);playerWaterRipple.position.set(px,terrain(px,pz)+.065,pz);playerWaterRipple.scale.set(pulse,pulse,pulse);matWaterRipple.opacity=.11+.06*(.5+.5*Math.sin(now*.003));
+ const pulse=.82+.13*Math.sin(now*.004);playerWaterRipple.position.set(px,(Number.isFinite(pond.level)?pond.level:terrain(px,pz))+.025,pz);playerWaterRipple.scale.set(pulse,pulse,pulse);matWaterRipple.opacity=.11+.06*(.5+.5*Math.sin(now*.003));
 }
 function updatePondFish(dt,now){
  for(const fish of pondFishNodes){
