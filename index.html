@@ -189,7 +189,7 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
   <div id="roomBox" class="glass"><div class="room-overline">ТВОЙ МИР · ПРИГЛАШЕНИЕ</div><div id="roomCode">—</div><div class="room-actions"><button class="btn secondary" id="copyRoom">КОПИРОВАТЬ ССЫЛКУ</button><button class="btn primary" id="shareRoom">ОТПРАВИТЬ</button></div><button class="btn secondary" id="openSecondCopy">ОТКРЫТЬ ВТОРУЮ КОПИЮ НА ЭТОМ ТЕЛЕФОНЕ</button></div>
   <div id="centerMark"></div>
   <div id="bottomHint" class="glass">W A S D — движение · SHIFT — бег · МЫШЬ — обзор</div>
-  <div id="desktopHint">WASD ДВИЖЕНИЕ · SHIFT БЕГ · МЫШЬ ОБЗОР · ESC ОСВОБОДИТЬ КУРСОР</div>
+  <div id="desktopHint">WASD ДВИЖЕНИЕ · SHIFT БЕГ · SPACE ПРЫЖОК · C ПРИСЕСТЬ · Z ОТДЫХ · МЫШЬ ОБЗОР</div>
 </div>
 <div id="moveZone"></div><div id="lookZone"></div>
 <div id="stickBase"><div class="stick-ring"></div><div id="stickKnob"></div></div>
@@ -350,6 +350,7 @@ function makeChunk(cx,cz){
   animal.position.set(ax,terrain(ax,az),az);group.add(animal);
   wildlifeNodes.push({id:key+':'+kind+':'+ai,group:animal,x:ax,z:az,heading:rand()*Math.PI*2,turn:2+rand()*5,speed:kind==='deer'?.52:.32,type:kind});
  }
+ for(const b of builtShelters)if(Math.floor(b.x/CHUNK)===cx&&Math.floor(b.z/CHUNK)===cz)obstacles.push({x:b.x,z:b.z,r:1.12});
  activeChunks.set(key,group);obstaclesByChunk.set(key,obstacles);
 }
 function rebuildChunk(cx,cz){
@@ -359,7 +360,7 @@ function rebuildChunk(cx,cz){
  for(let i=wildlifeNodes.length-1;i>=0;i--)if(wildlifeNodes[i].id.startsWith(key+':'))wildlifeNodes.splice(i,1);
  makeChunk(cx,cz);
 }
-function updateChunks(){const cx=Math.floor(px/CHUNK),cz=Math.floor(pz/CHUNK),radius=MOBILE?1:2;for(let x=cx-radius;x<=cx+radius;x++)for(let z=cz-radius;z<=cz+radius;z++){const k=`${x},${z}`;if(!activeChunks.has(k))makeChunk(x,z)}for(const [k,g] of activeChunks){const [x,z]=k.split(',').map(Number);if(Math.abs(x-cx)>radius||Math.abs(z-cz)>radius){scene.remove(g);g.traverse(o=>{if(o.geometry&&o.geometry!==shared.trunk&&o.geometry!==shared.cone&&o.geometry!==shared.leaf&&o.geometry!==shared.bush&&o.geometry!==shared.grass&&o.geometry!==shared.rock&&o.geometry!==shared.shadow&&o.geometry!==shared.branchCard&&o.geometry!==shared.leafCard)o.geometry.dispose()});activeChunks.delete(k);obstaclesByChunk.delete(k);for(let i=wildlifeNodes.length-1;i>=0;i--)if(wildlifeNodes[i].id.startsWith(k+':'))wildlifeNodes.splice(i,1)}}$('coords').textContent=`ЧАНК ${cx} : ${cz}`}
+function updateChunks(){const cx=Math.floor(px/CHUNK),cz=Math.floor(pz/CHUNK),radius=MOBILE?1:2;for(let x=cx-radius;x<=cx+radius;x++)for(let z=cz-radius;z<=cz+radius;z++){const k=`${x},${z}`;if(!activeChunks.has(k))makeChunk(x,z)}for(const [k,g] of activeChunks){const [x,z]=k.split(',').map(Number);if(Math.abs(x-cx)>radius||Math.abs(z-cz)>radius){scene.remove(g);g.traverse(o=>{if(o.geometry&&o.geometry!==shared.trunk&&o.geometry!==shared.cone&&o.geometry!==shared.leaf&&o.geometry!==shared.bush&&o.geometry!==shared.grass&&o.geometry!==shared.rock&&o.geometry!==shared.shadow&&o.geometry!==shared.branchCard&&o.geometry!==shared.leafCard)o.geometry.dispose()});activeChunks.delete(k);obstaclesByChunk.delete(k);treeRecords=treeRecords.filter(t=>Math.floor(t.wx/CHUNK)!==x||Math.floor(t.wz/CHUNK)!==z);for(let i=wildlifeNodes.length-1;i>=0;i--)if(wildlifeNodes[i].id.startsWith(k+':'))wildlifeNodes.splice(i,1)}}$('coords').textContent=`ЧАНК ${cx} : ${cz}`}
 
 // Костёр — узнаваемый ориентир в начале мира.
 const campfire=new THREE.Group();scene.add(campfire);campfire.position.set(0,terrain(0,0),0);
@@ -408,7 +409,7 @@ function updateSurvival(dt,now){
  hunger=Math.max(0,hunger-.045*dt);thirst=Math.max(0,thirst-.075*dt);
  const moving=Math.hypot(joyX,joyY)>.08||!!(keys.w||keys.a||keys.s||keys.d||keys.arrowup||keys.arrowdown||keys.arrowleft||keys.arrowright);
  if((sprintTouch||keys.shift)&&moving&&stamina>0){stamina=Math.max(0,stamina-17*dt)}else stamina=Math.min(100,stamina+10*dt);
- if(stamina<=0&&moving)health=Math.max(0,health-.06*dt);
+ if(stamina<=0&&moving)health=Math.max(0,health-.06*dt);updateAmbience(dt);
  const previousTime=dayTime;dayTime=(dayTime+dt/240)%24;if(dayTime<previousTime)worldDay++;applySeason();
  weatherTimer+=dt;if(weatherTimer>150){weatherTimer=0;const r=Math.random();weather=seasonIndex===3&&r>.52?'Снег':r<.52?'Ясно':r<.72?'Облачно':r<.9?'Дождь':'Туман';}
  const daylight=Math.max(.12,Math.sin((dayTime-6)/12*Math.PI));
@@ -538,7 +539,7 @@ $('sprint').addEventListener('pointerdown',e=>{e.preventDefault();$('sprint').se
 let lookId=null,lastLookX=0,lastLookY=0;$('lookZone').addEventListener('pointerdown',e=>{if(!started)return;e.preventDefault();lookId=e.pointerId;lastLookX=e.clientX;lastLookY=e.clientY;$('lookZone').setPointerCapture(e.pointerId)});
 $('lookZone').addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;lastLookX=e.clientX;lastLookY=e.clientY;const sens=Math.min(1.18,innerWidth/390);yaw-=dx*.00315*sens*lookSensitivity;pitch=THREE.MathUtils.clamp(pitch-dy*.00255*sens*lookSensitivity,-1.15,1.15)});
 ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>$('lookZone').addEventListener(ev,e=>{if(e.pointerId===lookId)lookId=null}));
-function canStand(nx,nz){for(const arr of obstaclesByChunk.values())for(const o of arr){const dx=nx-o.x,dz=nz-o.z;if(dx*dx+dz*dz<o.r*o.r)return false}return true}
+function canStand(nx,nz){if(remote&&Math.hypot(nx-remote.position.x,nz-remote.position.z)<.72)return false;for(const arr of obstaclesByChunk.values())for(const o of arr){const dx=nx-o.x,dz=nz-o.z;if(dx*dx+dz*dz<o.r*o.r)return false}return true}
 function jumpPlayer(){if(!started||!onGround)return;verticalVelocity=7.1;onGround=false}
 function toggleCrouch(){crouched=!crouched;toast(crouched?'Ты присел':'Ты встал')}
 function goCampfire(){px=0;pz=0;yaw=0;pitch=0;velocityX=velocityZ=0;toast('Вернулся к стартовому костру')}
@@ -570,7 +571,7 @@ $('roomsBtn').onclick=()=>document.querySelector('[data-screen="servers"]').clic
 $('hostFromServers').onclick=()=>$('host').click();
 
 function returnToMainMenu(){savePlayerState(true);started=false;$('gamePanel').classList.remove('visible');$('menu').style.display='flex';$('extraActions').style.display='none';$('pauseBtn').classList.remove('visible');$('host').disabled=false;$('menuStatus').textContent=connection&&connection.open?'Ты вернулся в меню. Текущее соединение сохранено — можно продолжить.':'Прогресс сохранён на этом устройстве.';}
-function startWorld(){started=true;$('gamePanel').classList.remove('visible');$('menu').style.display='none';$('pauseBtn').classList.add('visible');$('extraActions').style.display='grid';$('stickBase').style.display=coarse?'block':'none';$('sprint').style.display=coarse?'block':'none';$('camp').style.display=coarse?'block':'none';$('gather').style.display=coarse?'block':'none';$('eat').style.display=coarse?'block':'none';$('drink').style.display=coarse?'block':'none';renderSurvivalHUD();savePlayerState(true);if(hasLocalSave)toast('Мир и припасы восстановлены');if(!coarse)toast('WASD — движение · E — искать · 1/2 — еда/вода')}
+function startWorld(){started=true;startForestAmbience();$('gamePanel').classList.remove('visible');$('menu').style.display='none';$('pauseBtn').classList.add('visible');$('extraActions').style.display='grid';$('stickBase').style.display=coarse?'block':'none';$('sprint').style.display=coarse?'block':'none';$('camp').style.display=coarse?'block':'none';$('gather').style.display=coarse?'block':'none';$('eat').style.display=coarse?'block':'none';$('drink').style.display=coarse?'block':'none';renderSurvivalHUD();savePlayerState(true);if(hasLocalSave)toast('Мир и припасы восстановлены');if(!coarse)toast('WASD — движение · E — искать · 1/2 — еда/вода')}
 function makeRoomId(){return 'forest'+Math.random().toString(36).slice(2,9)+Math.random().toString(36).slice(2,4)}
 function makeInviteUrl(id){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',id);return u.href}
 function showRoom(id){roomInvite=makeInviteUrl(id);$('roomBox').style.display='block';$('roomCode').textContent=roomInvite}
@@ -593,8 +594,42 @@ function sendChatMessage(){
  if(!connection||!connection.open){toast('Для чата подключись к комнате');return}
  try{connection.send({type:'chat',name:playerName(),text:message});addChatMessage('Ты',message,true);field.value=''}catch(e){toast('Не удалось отправить сообщение')}
 }
+let forestAudio=null,forestWindGain=null,forestRainGain=null,birdTimer=20;
+function startForestAmbience(){
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  if(!forestAudio){
+   forestAudio=new AC();const length=forestAudio.sampleRate*3,buffer=forestAudio.createBuffer(1,length,forestAudio.sampleRate),data=buffer.getChannelData(0);
+   for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*.42;
+   const source=forestAudio.createBufferSource();source.buffer=buffer;source.loop=true;
+   const windFilter=forestAudio.createBiquadFilter();windFilter.type='lowpass';windFilter.frequency.value=560;windFilter.Q.value=.55;
+   forestWindGain=forestAudio.createGain();forestWindGain.gain.value=.008;source.connect(windFilter).connect(forestWindGain).connect(forestAudio.destination);source.start();
+   const rainSource=forestAudio.createBufferSource();rainSource.buffer=buffer;rainSource.loop=true;
+   const rainFilter=forestAudio.createBiquadFilter();rainFilter.type='highpass';rainFilter.frequency.value=950;
+   forestRainGain=forestAudio.createGain();forestRainGain.gain.value=0;rainSource.connect(rainFilter).connect(forestRainGain).connect(forestAudio.destination);rainSource.start();
+  }
+  if(forestAudio.state==='suspended')forestAudio.resume();
+ }catch(e){}
+}
+function playBirdCall(){
+ if(!forestAudio||forestAudio.state!=='running')return;
+ try{const t=forestAudio.currentTime;for(let i=0;i<2;i++){const o=forestAudio.createOscillator(),g=forestAudio.createGain(),start=t+i*.16;
+  o.type='sine';o.frequency.setValueAtTime(1900+i*350,start);o.frequency.exponentialRampToValueAtTime(2500+i*260,start+.095);
+  g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(.004,start+.025);g.gain.exponentialRampToValueAtTime(.0001,start+.14);
+  o.connect(g).connect(forestAudio.destination);o.start(start);o.stop(start+.15)}
+ }catch(e){}
+}
+function updateAmbience(dt){
+ if(!forestAudio||forestAudio.state!=='running')return;
+ const t=forestAudio.currentTime,day=dayTime>=6&&dayTime<19;
+ const wind=weather==='Туман'?.012:weather==='Дождь'?.016:weather==='Снег'?.019:.008;
+ const rain=weather==='Дождь'?.012:weather==='Снег'?.006:0;
+ forestWindGain.gain.setTargetAtTime(wind,t,1.8);forestRainGain.gain.setTargetAtTime(rain,t,1.2);
+ birdTimer-=dt;if(day&&birdTimer<=0){playBirdCall();birdTimer=22+Math.random()*32}
+ if(!day)birdTimer=Math.max(birdTimer,5);
+}
 function playForestStep(){
- try{if(!window.AudioContext&&!window.webkitAudioContext)return;const AC=window.AudioContext||window.webkitAudioContext;window._forestAudio=window._forestAudio||new AC();const ctx=window._forestAudio;if(ctx.state==='suspended')ctx.resume();const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.setValueAtTime(105,t);o.frequency.exponentialRampToValueAtTime(62,t+.055);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.025,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+.065);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.07)}catch(e){}
+ try{if(!forestAudio)startForestAmbience();const ctx=forestAudio;if(!ctx)return;if(ctx.state==='suspended')ctx.resume();const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.setValueAtTime(105,t);o.frequency.exponentialRampToValueAtTime(62,t+.055);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.025,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+.065);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.07)}catch(e){}
 }
 $('sendChat').addEventListener('click',sendChatMessage);$('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendChatMessage()}});
 $('closeChat').addEventListener('click',()=>toggleChat(false));$('chatPanel').addEventListener('click',e=>{if(e.target===$('chatPanel'))toggleChat(false)});
