@@ -384,7 +384,7 @@ function makeChunk(cx,cz){
   animal.position.set(ax,terrain(ax,az),az);group.add(animal);
   wildlifeNodes.push({id:key+':'+kind+':'+ai,group:animal,x:ax,z:az,heading:rand()*Math.PI*2,turn:2+rand()*5,speed:kind==='deer'?.52:.32,type:kind});
  }
- for(const b of builtShelters)if(Math.floor(b.x/CHUNK)===cx&&Math.floor(b.z/CHUNK)===cz)obstacles.push({x:b.x,z:b.z,r:1.12,kind:'shelter'});
+ for(const b of builtShelters)if(Math.floor(b.x/CHUNK)===cx&&Math.floor(b.z/CHUNK)===cz)obstacles.push({x:b.x,z:b.z,r:1.12,kind:'shelter'});for(const b of builtFires)if(Math.floor(b.x/CHUNK)===cx&&Math.floor(b.z/CHUNK)===cz)obstacles.push({x:b.x,z:b.z,r:.82,kind:'fire'});
  activeChunks.set(key,group);obstaclesByChunk.set(key,obstacles);
 }
 function rebuildChunk(cx,cz){
@@ -401,13 +401,37 @@ const campfire=new THREE.Group();scene.add(campfire);campfire.position.set(0,ter
 const stoneRing=new THREE.Mesh(new THREE.TorusGeometry(.78,.12,7,18),matRock);stoneRing.rotation.x=Math.PI/2;stoneRing.position.y=.12;campfire.add(stoneRing);
 for(let i=0;i<3;i++){const log=new THREE.Mesh(new THREE.CylinderGeometry(.095,.12,1.05,7),matTrunk);log.rotation.z=Math.PI/2;log.rotation.y=i*Math.PI/3;log.position.y=.22;log.castShadow=true;campfire.add(log)}
 const flameMat=new THREE.MeshBasicMaterial({color:0xff9a43});const flame=new THREE.Mesh(new THREE.ConeGeometry(.28,.92,8),flameMat);flame.position.y=.83;campfire.add(flame);const flameCore=new THREE.Mesh(new THREE.ConeGeometry(.14,.62,7),new THREE.MeshBasicMaterial({color:0xffe6a1}));flameCore.position.y=.68;campfire.add(flameCore);const fireLight=new THREE.PointLight(0xffa04e,2.2,12,2);fireLight.position.y=1.2;campfire.add(fireLight);
+const placedRingGeo=new THREE.TorusGeometry(.68,.095,7,16),placedLogGeo=new THREE.CylinderGeometry(.075,.1,.92,7),placedFlameGeo=new THREE.ConeGeometry(.22,.7,8),placedCoreGeo=new THREE.ConeGeometry(.105,.47,7);
+const placedFlameMat=new THREE.MeshBasicMaterial({color:0xff9a43}),placedCoreMat=new THREE.MeshBasicMaterial({color:0xffe6a1});
+function drawBuiltFire(x,z){
+ const g=new THREE.Group();g.position.set(x,terrain(x,z),z);
+ const ring=new THREE.Mesh(placedRingGeo,matRock);ring.rotation.x=Math.PI/2;ring.position.y=.12;g.add(ring);
+ for(let i=0;i<3;i++){const log=new THREE.Mesh(placedLogGeo,matTrunk);log.rotation.z=Math.PI/2;log.rotation.y=i*Math.PI/3;log.position.y=.2;log.castShadow=true;g.add(log)}
+ const f=new THREE.Mesh(placedFlameGeo,placedFlameMat);f.position.y=.72;g.add(f);
+ const core=new THREE.Mesh(placedCoreGeo,placedCoreMat);core.position.y=.6;g.add(core);
+ const light=new THREE.PointLight(0xffa04e,1.9,10,2);light.position.y=1.05;g.add(light);
+ scene.add(g);fireVisuals.push({x,z,group:g,flame:f,core,light,phase:Math.random()*6});
+ const key=Math.floor(x/CHUNK)+','+Math.floor(z/CHUNK),nearby=obstaclesByChunk.get(key);
+ if(nearby&&!nearby.some(o=>o.kind==='fire'&&Math.hypot(o.x-x,o.z-z)<.2))nearby.push({x,z,r:.82,kind:'fire'});
+ return g;
+}
+function clearBuiltFires(){for(const f of fireVisuals)scene.remove(f.group);fireVisuals.length=0}
+function restoreBuiltFires(){clearBuiltFires();for(const b of builtFires)drawBuiltFire(b.x,b.z)}
+function placeFire(){
+ if(inventory.wood<4||inventory.stone<2){toast('Нужно 4 древесины и 2 камня');return}
+ const x=px+Math.sin(yaw)*2,z=pz+Math.cos(yaw)*2;
+ if(Math.hypot(x,z)<2.2||builtFires.some(b=>Math.hypot(x-b.x,z-b.z)<3)){toast('Здесь слишком близко к другому костру');return}
+ inventory.wood-=4;inventory.stone-=2;builtFires.push({x,z});drawBuiltFire(x,z);renderSurvivalHUD();savePlayerState(true);
+ if(connection&&connection.open)try{connection.send({type:'fireBuilt',x,z})}catch(e){}
+ toast('Костёр разожжён. Он согреет тебя ночью.');
+}
 
 // Игрок и модель второго участника.
 let px=0,pz=0,yaw=0,pitch=0,started=false,walkClock=0,velocityX=0,velocityZ=0,verticalOffset=0,verticalVelocity=0,onGround=true,crouched=false,walkStepTimer=0;
 const SAVE_PREFIX='quietWoods.save.v2.',OWNER_ROOM_KEY='quietWoods.ownerRoom.v2';
 let currentSaveKey=SAVE_PREFIX+'solo',hasLocalSave=false,lastSaveAt=0,lookSensitivity=1;
 let health=100,hunger=100,thirst=100,stamina=100,temperature=20,dayTime=9.5,weather='Ясно',weatherTimer=0,axeDurability=0;
-const inventory={berries:2,water:2,wood:0,stone:0,branches:0,bandages:0,torches:0},searchedCells=new Set(),removedTrees=new Set(),builtShelters=[],shelterVisuals=[];
+const inventory={berries:2,water:2,wood:0,stone:0,branches:0,bandages:0,torches:0},searchedCells=new Set(),removedTrees=new Set(),builtShelters=[],shelterVisuals=[],builtFires=[],fireVisuals=[];
 let treeRecords=[];const visitedCells=new Set();
 let survivalHudAt=0;
 function updateWildlife(dt,now){
@@ -457,7 +481,7 @@ function updateSurvival(dt,now){
  if(health<=0){px=0;pz=0;health=55;hunger=Math.max(20,hunger);thirst=Math.max(20,thirst);stamina=60;toast('Ты потерял сознание и очнулся у костра.')}
  if(now-survivalHudAt>500){survivalHudAt=now;renderSurvivalHUD();$('environment').textContent=temperature+'°C · '+weather+' · '+seasonLabels[seasonIndex]+' · '+String(Math.floor(dayTime)).padStart(2,'0')+':00';}
 }
-function nearCampfire(){return Math.hypot(px,pz)<3.8||builtShelters.some(b=>Math.hypot(px-b.x,pz-b.z)<3.6)}
+function nearCampfire(){return Math.hypot(px,pz)<3.8||builtShelters.some(b=>Math.hypot(px-b.x,pz-b.z)<3.6)||builtFires.some(b=>Math.hypot(px-b.x,pz-b.z)<3.8)}
 function restAtCamp(){
  if(!nearCampfire()){toast('Для отдыха подойди к костру или укрытию');return}
  worldDay++;dayTime=6.5;applySeason();weather=seasonIndex===3?'Снег':'Ясно';health=Math.min(100,health+14);stamina=100;hunger=Math.max(0,hunger-5);thirst=Math.max(0,thirst-6);
@@ -507,7 +531,7 @@ function openGamePanel(kind){
  if(kind==='pause'){card.innerHTML='<h2>Пауза</h2><p>Мир и инвентарь сохраняются автоматически. Онлайн-комната остаётся открытой, пока эта вкладка не закрыта.</p><div class="panelGrid"><button id="resumeGame">ПРОДОЛЖИТЬ</button><button id="returnMenu">ВЕРНУТЬСЯ В МЕНЮ</button><button id="pauseRooms">КОМНАТЫ И ПОДКЛЮЧЕНИЕ</button><button id="saveNow">СОХРАНИТЬ МИР</button></div><button class="panelClose">ЗАКРЫТЬ</button>';card.querySelector('#resumeGame').onclick=()=>startWorld();card.querySelector('#returnMenu').onclick=returnToMainMenu;card.querySelector('#pauseRooms').onclick=()=>openGamePanel('rooms');card.querySelector('#saveNow').onclick=()=>{savePlayerState(true);toast('Мир сохранён')};}
  else if(kind==='rooms'){card.innerHTML='<h2>Комнаты и подключение</h2><p><b>Быстрое подключение:</b> создай комнату, отправь другу ссылку — он откроет её и подключится автоматически.</p><div class="panelGrid"><button id="createRoomNow">＋ СОЗДАТЬ КОМНАТУ</button><button id="joinByCode">ВВЕСТИ КОД / ССЫЛКУ</button><button id="copyCurrentRoom">КОПИРОВАТЬ ССЫЛКУ</button><button id="secondCopyNow">ВТОРАЯ КОПИЯ НА ЭТОМ ТЕЛЕФОНЕ</button></div><p style="margin-top:13px">Бесплатные варианты: <b>Peer-to-peer по приглашению</b> (работает через интернет, без оплаты сервера) и <b>одиночная игра</b>. Публичный список случайных комнат пока недоступен: для него нужен отдельный постоянно работающий каталог комнат. LAN-поиск в обычной веб-странице браузер не разрешает.</p><button class="panelClose">ЗАКРЫТЬ</button>';card.querySelector('#createRoomNow').onclick=()=>{$('gamePanel').classList.remove('visible');$('menu').style.display='flex';$('host').click()};card.querySelector('#joinByCode').onclick=()=>{ $('gamePanel').classList.remove('visible');$('menu').style.display='flex';$('roomInput').focus();$('menuStatus').textContent='Вставь приглашение или короткий код в поле подключения.'};card.querySelector('#copyCurrentRoom').onclick=()=>{if(roomInvite)copyInvite();else toast('Сначала создай комнату')};card.querySelector('#secondCopyNow').onclick=()=>{if(roomInvite)$('openSecondCopy').click();else toast('Сначала создай комнату')};}
  else if(kind==='craft'){card.innerHTML='<h2>Крафт</h2><p>Создавай инструменты и предметы из найденных ресурсов.</p><div class="panelGrid"><button data-craft="axe">Каменный топор<br>3 камня + 2 ветки</button><button data-craft="bandage">Повязка<br>2 ягоды + 1 ветка</button><button data-craft="fire">Набор костра<br>4 древесины + 2 камня</button><button data-craft="torch">Факел<br>1 древесина + 2 ветки</button><button id="useBandage">Использовать повязку</button></div><button class="panelClose">ЗАКРЫТЬ</button>';card.querySelectorAll('[data-craft]').forEach(b=>b.onclick=()=>craftItem(b.dataset.craft));card.querySelector('#useBandage').onclick=useBandage;}
- else if(kind==='build'){card.innerHTML='<h2>Строительство</h2><p>Небольшое деревянное укрытие защищает от ночного холода. Требуется 6 древесины и 3 ветки.</p><div class="panelGrid"><button id="placeShelter">ПОСТРОИТЬ УКРЫТИЕ</button><button id="placeFire">РАЗЖЕЧЬ КОСТЁР</button></div><button class="panelClose">ЗАКРЫТЬ</button>';card.querySelector('#placeShelter').onclick=placeShelter;card.querySelector('#placeFire').onclick=()=>{if(inventory.wood<4||inventory.stone<2){toast('Нужно 4 древесины и 2 камня');return}inventory.wood-=4;inventory.stone-=2;const x=px+Math.sin(yaw)*2,z=pz+Math.cos(yaw)*2;const f=new THREE.PointLight(0xff9b4a,1.8,9);f.position.set(x,terrain(x,z)+1,z);scene.add(f);toast('Костёр разожжён');renderSurvivalHUD();savePlayerState(true)};}
+ else if(kind==='build'){card.innerHTML='<h2>Строительство</h2><p>Небольшое деревянное укрытие защищает от ночного холода. Требуется 6 древесины и 3 ветки.</p><div class="panelGrid"><button id="placeShelter">ПОСТРОИТЬ УКРЫТИЕ</button><button id="placeFire">РАЗЖЕЧЬ КОСТЁР</button></div><button class="panelClose">ЗАКРЫТЬ</button>';card.querySelector('#placeShelter').onclick=placeShelter;card.querySelector('#placeFire').onclick=placeFire;}
  else if(kind==='map'){card.innerHTML='<h2>Карта местности</h2><p>Схема окрестностей и положение путника.</p><canvas id="worldMap" width="512" height="512"></canvas><button class="panelClose">ЗАКРЫТЬ</button>';drawWorldMap();}
  card.querySelector('.panelClose').onclick=()=>panel.classList.remove('visible');
 }
@@ -515,10 +539,10 @@ function drawWorldMap(){const c=$('worldMap');if(!c)return;const ctx=c.getContex
 
 
 function getSave(key){try{const raw=localStorage.getItem(key);if(!raw)return null;const v=JSON.parse(raw);return v&&Number.isFinite(v.x)&&Number.isFinite(v.z)?v:null}catch{return null}}
-function loadPlayerState(key){currentSaveKey=SAVE_PREFIX+key;const v=getSave(currentSaveKey);hasLocalSave=!!v;if(v){px=v.x;pz=v.z;yaw=Number(v.yaw)||0;pitch=THREE.MathUtils.clamp(Number(v.pitch)||0,-1.15,1.15);if(v.name)$('playerName').value=v.name;if(Number.isFinite(v.worldDay))worldDay=v.worldDay;if(Number.isFinite(v.dayTime))dayTime=v.dayTime;if(['Ясно','Облачно','Дождь','Туман','Снег'].includes(v.weather))weather=v.weather;seasonIndex=-1;applySeason();if(v.survival){health=Number(v.survival.health??100);hunger=Number(v.survival.hunger??100);thirst=Number(v.survival.thirst??100);stamina=Number(v.survival.stamina??100);axeDurability=Number(v.survival.axeDurability??0);Object.assign(inventory,v.survival.inventory||{})}searchedCells.clear();for(const id of v.searched||[])searchedCells.add(id);removedTrees.clear();for(const id of v.removedTrees||[])removedTrees.add(id);builtShelters.length=0;for(const b of v.builtShelters||[])builtShelters.push(b)}lastSaveAt=0;renderSurvivalHUD();return hasLocalSave}
-function savePlayerState(force=false){const now=performance.now();if(!force&&now-lastSaveAt<1100)return;lastSaveAt=now;try{localStorage.setItem(currentSaveKey,JSON.stringify({x:px,z:pz,yaw,pitch,name:playerName(),survival:{health,hunger,thirst,stamina,axeDurability,inventory:{...inventory}},searched:[...searchedCells].slice(-500),removedTrees:[...removedTrees],builtShelters:builtShelters.slice(-100),worldDay,dayTime,weather,savedAt:Date.now()}))}catch(e){console.warn('Save failed',e)}}
+function loadPlayerState(key){currentSaveKey=SAVE_PREFIX+key;const v=getSave(currentSaveKey);hasLocalSave=!!v;if(v){px=v.x;pz=v.z;yaw=Number(v.yaw)||0;pitch=THREE.MathUtils.clamp(Number(v.pitch)||0,-1.15,1.15);if(v.name)$('playerName').value=v.name;if(Number.isFinite(v.worldDay))worldDay=v.worldDay;if(Number.isFinite(v.dayTime))dayTime=v.dayTime;if(['Ясно','Облачно','Дождь','Туман','Снег'].includes(v.weather))weather=v.weather;seasonIndex=-1;applySeason();if(v.survival){health=Number(v.survival.health??100);hunger=Number(v.survival.hunger??100);thirst=Number(v.survival.thirst??100);stamina=Number(v.survival.stamina??100);axeDurability=Number(v.survival.axeDurability??0);Object.assign(inventory,v.survival.inventory||{})}searchedCells.clear();for(const id of v.searched||[])searchedCells.add(id);removedTrees.clear();for(const id of v.removedTrees||[])removedTrees.add(id);builtShelters.length=0;for(const b of v.builtShelters||[])builtShelters.push(b);builtFires.length=0;for(const b of v.builtFires||[])builtFires.push(b)}lastSaveAt=0;renderSurvivalHUD();return hasLocalSave}
+function savePlayerState(force=false){const now=performance.now();if(!force&&now-lastSaveAt<1100)return;lastSaveAt=now;try{localStorage.setItem(currentSaveKey,JSON.stringify({x:px,z:pz,yaw,pitch,name:playerName(),survival:{health,hunger,thirst,stamina,axeDurability,inventory:{...inventory}},searched:[...searchedCells].slice(-500),removedTrees:[...removedTrees],builtShelters:builtShelters.slice(-100),builtFires:builtFires.slice(-100),worldDay,dayTime,weather,savedAt:Date.now()}))}catch(e){console.warn('Save failed',e)}}
 function getOwnerRoomId(){try{let id=localStorage.getItem(OWNER_ROOM_KEY);if(!id){id=makeRoomId();localStorage.setItem(OWNER_ROOM_KEY,id)}return id}catch{return makeRoomId()}}
-function selectWorld(worldId){treeRecords=[];let h=2166136261;for(let i=0;i<worldId.length;i++)h=Math.imul(h^worldId.charCodeAt(i),16777619);SEED=(h>>>0)||741923;for(const g of activeChunks.values())scene.remove(g);activeChunks.clear();obstaclesByChunk.clear();treeRecords=[];updateChunks();restoreShelters()}
+function selectWorld(worldId){treeRecords=[];let h=2166136261;for(let i=0;i<worldId.length;i++)h=Math.imul(h^worldId.charCodeAt(i),16777619);SEED=(h>>>0)||741923;for(const g of activeChunks.values())scene.remove(g);activeChunks.clear();obstaclesByChunk.clear();treeRecords=[];updateChunks();restoreShelters();restoreBuiltFires()}
 const sensitivityInput=$('lookSensitivity');if(sensitivityInput){try{lookSensitivity=Math.max(.4,Math.min(1.8,(Number(localStorage.getItem('quietWoods.lookSensitivity'))||100)/100));sensitivityInput.value=String(Math.round(lookSensitivity*100))}catch{}sensitivityInput.addEventListener('input',()=>{lookSensitivity=Number(sensitivityInput.value)/100;try{localStorage.setItem('quietWoods.lookSensitivity',String(sensitivityInput.value))}catch{}})}
 
 function restoreShelters(){clearShelterVisuals();for(const b of builtShelters)drawShelter(b.x,b.z)}
@@ -619,7 +643,7 @@ $('shareRoom').onclick=async()=>{const url=roomInvite||makeInviteUrl($('roomCode
 $('openSecondCopy').onclick=()=>{const url=roomInvite||makeInviteUrl($('roomCode').textContent);const tab=window.open(url,'_blank');if(tab){toast('Вторая копия открыта. На ней нажми «Войти к другу».')}else{toast('Браузер заблокировал вкладку — скопируй ссылку выше.');copyInvite()}};
 function failNetwork(message){$('menuStatus').textContent=message;setStatus('Нет соединения','#d18d70');toast(message)}
 function sendWorldSnapshot(c){
- try{c.send({type:'worldSnapshot',worldDay,dayTime,weather,removedTrees:[...removedTrees].slice(-500),searched:[...searchedCells].slice(-500),builtShelters:builtShelters.slice(-100)})}catch(e){}
+ try{c.send({type:'worldSnapshot',worldDay,dayTime,weather,removedTrees:[...removedTrees].slice(-500),searched:[...searchedCells].slice(-500),builtShelters:builtShelters.slice(-100),builtFires:builtFires.slice(-100)})}catch(e){}
 }
 function addChatMessage(name,message,self){
  const line=document.createElement('div');line.className='chatLine'+(self?' self':'');
@@ -683,11 +707,12 @@ function attachConnection(c){if(connection&&connection!==c){c.close();return}con
   if(Number.isFinite(packet.worldDay))worldDay=packet.worldDay;if(Number.isFinite(packet.dayTime))dayTime=packet.dayTime;if(typeof packet.weather==='string')weather=packet.weather;
   removedTrees.clear();for(const id of Array.isArray(packet.removedTrees)?packet.removedTrees:[])if(typeof id==='string')removedTrees.add(id);
   searchedCells.clear();for(const id of Array.isArray(packet.searched)?packet.searched:[])if(typeof id==='string')searchedCells.add(id);
-  builtShelters.length=0;for(const b of Array.isArray(packet.builtShelters)?packet.builtShelters:[])if(Number.isFinite(b.x)&&Number.isFinite(b.z))builtShelters.push({x:b.x,z:b.z});
-  seasonIndex=-1;applySeason();restoreShelters();
+  builtShelters.length=0;for(const b of Array.isArray(packet.builtShelters)?packet.builtShelters:[])if(Number.isFinite(b.x)&&Number.isFinite(b.z))builtShelters.push({x:b.x,z:b.z});builtFires.length=0;for(const b of Array.isArray(packet.builtFires)?packet.builtFires:[])if(Number.isFinite(b.x)&&Number.isFinite(b.z))builtFires.push({x:b.x,z:b.z});
+  seasonIndex=-1;applySeason();restoreShelters();restoreBuiltFires();
   for(const key of [...activeChunks.keys()]){const parts=key.split(',').map(Number);rebuildChunk(parts[0],parts[1])}
   savePlayerState(true);toast('Состояние общего мира синхронизировано');
  }
+   else if(packet.type==='fireBuilt'&&Number.isFinite(packet.x)&&Number.isFinite(packet.z)){if(!builtFires.some(b=>Math.hypot(b.x-packet.x,b.z-packet.z)<.5)){builtFires.push({x:packet.x,z:packet.z});drawBuiltFire(packet.x,packet.z);savePlayerState(true);toast('Друг разжёг общий костёр')}}
    else if(packet.type==='shelterBuilt'&&Number.isFinite(packet.x)&&Number.isFinite(packet.z)){
     if(!builtShelters.some(b=>Math.hypot(b.x-packet.x,b.z-packet.z)<.5)){builtShelters.push({x:packet.x,z:packet.z});drawShelter(packet.x,packet.z);savePlayerState(true);toast('Друг построил укрытие')}
    }
@@ -724,7 +749,7 @@ function animate(){requestAnimationFrame(animate);const now=performance.now();if
  }
  const bob=moving?Math.sin(walkClock)*.028:0;camera.position.set(px,terrain(px,pz)+(crouched?1.1:1.72)+verticalOffset+bob,pz);camera.rotation.set(pitch,yaw,moving?Math.sin(walkClock*.5)*.006:0,'YXZ');arms.position.y=-.42+(moving?Math.sin(walkClock)*.018:0);
  if(remote&&remoteTarget){const a=1-Math.exp(-dt*11);remote.position.x=THREE.MathUtils.lerp(remote.position.x,remoteTarget.x,a);remote.position.z=THREE.MathUtils.lerp(remote.position.z,remoteTarget.z,a);remote.position.y=terrain(remote.position.x,remote.position.z);remote.rotation.y=remoteTarget.yaw}
- updateSurvival(dt,now);updateChunks();updateWildlife(dt,now);updateSnow(dt,now);updateRain(dt,now);for(const sh of windShaders)sh.uniforms.uForestWindTime.value=now*.00032;campfire.position.y=terrain(0,0);flame.scale.y=.92+Math.sin(now*.012)*.13;flame.rotation.y=now*.001;flameCore.scale.y=.88+Math.sin(now*.017)*.15;fireLight.intensity=2.0+Math.sin(now*.014)*.35;
+ updateSurvival(dt,now);updateChunks();updateWildlife(dt,now);updateSnow(dt,now);updateRain(dt,now);for(const sh of windShaders)sh.uniforms.uForestWindTime.value=now*.00032;campfire.position.y=terrain(0,0);for(const f of fireVisuals){f.flame.scale.y=.92+Math.sin(now*.012+f.phase)*.15;f.core.scale.y=.88+Math.sin(now*.017+f.phase)*.12;f.light.intensity=1.8+Math.sin(now*.014+f.phase)*.3}flame.scale.y=.92+Math.sin(now*.012)*.13;flame.rotation.y=now*.001;flameCore.scale.y=.88+Math.sin(now*.017)*.15;fireLight.intensity=2.0+Math.sin(now*.014)*.35;
  sun.position.set(px-34,terrain(px,pz)+42,pz-20);sun.target.position.set(px,terrain(px,pz),pz);
  if(connection&&connection.open&&now-lastSend>85){lastSend=now;try{connection.send({type:'state',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw,health,hunger,thirst,dayTime,worldDay,weather})}catch(e){}}
  if(now-lastHud>180){lastHud=now;$('position').textContent=`X ${px.toFixed(0)} · Z ${pz.toFixed(0)}`}if(now-lastMapDraw>450&&$('gamePanel').classList.contains('visible')&&$('worldMap')){lastMapDraw=now;drawWorldMap();}if(now-lastSaveAt>1100)savePlayerState()
