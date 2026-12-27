@@ -350,12 +350,12 @@ function makeChunk(cx,cz){
   animal.position.set(ax,terrain(ax,az),az);group.add(animal);
   wildlifeNodes.push({id:key+':'+kind+':'+ai,group:animal,x:ax,z:az,heading:rand()*Math.PI*2,turn:2+rand()*5,speed:kind==='deer'?.52:.32,type:kind});
  }
- for(const b of builtShelters)if(Math.floor(b.x/CHUNK)===cx&&Math.floor(b.z/CHUNK)===cz)obstacles.push({x:b.x,z:b.z,r:1.12});
+ for(const b of builtShelters)if(Math.floor(b.x/CHUNK)===cx&&Math.floor(b.z/CHUNK)===cz)obstacles.push({x:b.x,z:b.z,r:1.12,kind:'shelter'});
  activeChunks.set(key,group);obstaclesByChunk.set(key,obstacles);
 }
 function rebuildChunk(cx,cz){
  const key=cx+','+cz,g=activeChunks.get(key);
- if(g){scene.remove(g);g.traverse(o=>{if(o.geometry&&o.geometry!==shared.trunk&&o.geometry!==shared.cone&&o.geometry!==shared.leaf&&o.geometry!==shared.bush&&o.geometry!==shared.grass&&o.geometry!==shared.rock&&o.geometry!==shared.shadow&&o.geometry!==shared.branchCard&&o.geometry!==shared.leafCard)o.geometry.dispose()});activeChunks.delete(key);obstaclesByChunk.delete(key)}
+ if(g){scene.remove(g);g.traverse(o=>{if(o.geometry&&o.geometry!==shared.trunk&&o.geometry!==shared.cone&&o.geometry!==shared.leaf&&o.geometry!==shared.bush&&o.geometry!==shared.grass&&o.geometry!==shared.rock&&o.geometry!==shared.shadow&&o.geometry!==shared.branchCard&&o.geometry!==shared.leafCard&&o.geometry!==wildGeo.body&&o.geometry!==wildGeo.head&&o.geometry!==wildGeo.leg&&o.geometry!==wildGeo.ear&&o.geometry!==wildGeo.neck)o.geometry.dispose()});activeChunks.delete(key);obstaclesByChunk.delete(key)}
  treeRecords=treeRecords.filter(t=>Math.floor(t.wx/CHUNK)!==cx||Math.floor(t.wz/CHUNK)!==cz);
  for(let i=wildlifeNodes.length-1;i>=0;i--)if(wildlifeNodes[i].id.startsWith(key+':'))wildlifeNodes.splice(i,1);
  makeChunk(cx,cz);
@@ -410,8 +410,10 @@ function updateSurvival(dt,now){
  const moving=Math.hypot(joyX,joyY)>.08||!!(keys.w||keys.a||keys.s||keys.d||keys.arrowup||keys.arrowdown||keys.arrowleft||keys.arrowright);
  if((sprintTouch||keys.shift)&&moving&&stamina>0){stamina=Math.max(0,stamina-17*dt)}else stamina=Math.min(100,stamina+10*dt);
  if(stamina<=0&&moving)health=Math.max(0,health-.06*dt);updateAmbience(dt);
- const previousTime=dayTime;dayTime=(dayTime+dt/240)%24;if(dayTime<previousTime)worldDay++;applySeason();
- weatherTimer+=dt;if(weatherTimer>150){weatherTimer=0;const r=Math.random();weather=seasonIndex===3&&r>.52?'Снег':r<.52?'Ясно':r<.72?'Облачно':r<.9?'Дождь':'Туман';}
+ if(netRole!=='guest'){
+  const previousTime=dayTime;dayTime=(dayTime+dt/240)%24;if(dayTime<previousTime)worldDay++;applySeason();
+  weatherTimer+=dt;if(weatherTimer>150){weatherTimer=0;const r=Math.random();weather=seasonIndex===3&&r>.52?'Снег':r<.52?'Ясно':r<.72?'Облачно':r<.9?'Дождь':'Туман';}
+ }
  const daylight=Math.max(.12,Math.sin((dayTime-6)/12*Math.PI));
  sun.intensity=daylight*1.05+.12;ambient.intensity=.22+daylight*.42;
  const cold=weather==='Снег'?9:weather==='Дождь'?4:weather==='Туман'?2:0;
@@ -426,7 +428,7 @@ function restAtCamp(){
  if(!nearCampfire()){toast('Для отдыха подойди к костру или укрытию');return}
  worldDay++;dayTime=6.5;applySeason();weather=seasonIndex===3?'Снег':'Ясно';health=Math.min(100,health+14);stamina=100;hunger=Math.max(0,hunger-5);thirst=Math.max(0,thirst-6);
  renderSurvivalHUD();savePlayerState(true);
- if(connection&&connection.open)try{connection.send({type:'rest',dayTime:dayTime})}catch(e){}
+ if(connection&&connection.open)try{connection.send({type:'rest',dayTime:dayTime,worldDay:worldDay,weather:weather})}catch(e){}
  toast('Ты отдохнул. Наступило утро.');
 }
 function craftItem(item){
@@ -452,7 +454,7 @@ function drawShelter(x,z){
  for(const [xx,yy,zz,sx,sy,sz,rz] of [[-1,.8,0,.16,1.6,.16,0],[1,.8,0,.16,1.6,.16,0],[0,1.55,0,2.2,.16,.16,.55],[0,.08,-.85,2,.14,.14,0],[0,.08,.85,2,.14,.14,0],[-.9,.08,0,.14,.14,1.7,0],[.9,.08,0,.14,.14,1.7,0]]){
   const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(xx,yy,zz);o.rotation.z=rz;o.castShadow=true;o.receiveShadow=true;g.add(o)
  }
- scene.add(g);shelterVisuals.push(g);return g;
+ scene.add(g);shelterVisuals.push(g);const chunkKey=Math.floor(x/CHUNK)+','+Math.floor(z/CHUNK),nearby=obstaclesByChunk.get(chunkKey);if(nearby&&!nearby.some(o=>o.kind==='shelter'&&Math.hypot(o.x-x,o.z-z)<.2))nearby.push({x,z,r:1.12,kind:'shelter'});return g;
 }
 function clearShelterVisuals(){
  for(const g of shelterVisuals){scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()})}
@@ -653,9 +655,9 @@ function attachConnection(c){if(connection&&connection!==c){c.close();return}con
    else if(packet.type==='shelterBuilt'&&Number.isFinite(packet.x)&&Number.isFinite(packet.z)){
     if(!builtShelters.some(b=>Math.hypot(b.x-packet.x,b.z-packet.z)<.5)){builtShelters.push({x:packet.x,z:packet.z});drawShelter(packet.x,packet.z);savePlayerState(true);toast('Друг построил укрытие')}
    }
-   else if(packet.type==='searched'&&typeof packet.id==='string'){searchedCells.add(packet.id);savePlayerState(true)}else if(packet.type==='chat'){addChatMessage(packet.name||'Друг',String(packet.text||'').slice(0,120),false)}else if(packet.type==='rest'&&Number.isFinite(packet.dayTime)){dayTime=packet.dayTime;toast('Друг устроил привал. Наступило утро')}
+   else if(packet.type==='searched'&&typeof packet.id==='string'){searchedCells.add(packet.id);savePlayerState(true)}else if(packet.type==='chat'){addChatMessage(packet.name||'Друг',String(packet.text||'').slice(0,120),false)}else if(packet.type==='rest'&&Number.isFinite(packet.dayTime)){const incomingDay=Number.isFinite(packet.worldDay)?packet.worldDay:worldDay;const changed=incomingDay!==worldDay;worldDay=incomingDay;dayTime=packet.dayTime;if(typeof packet.weather==='string')weather=packet.weather;if(changed){seasonIndex=-1;applySeason()}toast('Друг устроил привал. Наступило утро')}
  });
- c.on('close',()=>{clearTimeout(openTimer);setStatus('Соединение закрыто','#d18d70');$('join').disabled=false;toast('Соединение закрыто. Можно попробовать снова.')});c.on('error',e=>{clearTimeout(openTimer);setStatus('Ошибка связи','#d18d70');$('join').disabled=false;$('menuStatus').textContent='Ошибка P2P: '+(e.message||'проверь интернет');toast('Ошибка P2P: '+(e.message||'связь'))});
+ c.on('close',()=>{clearTimeout(openTimer);netRole='solo';setStatus('Соединение закрыто','#d18d70');$('join').disabled=false;toast('Соединение закрыто. Можно попробовать снова.')});c.on('error',e=>{clearTimeout(openTimer);setStatus('Ошибка связи','#d18d70');$('join').disabled=false;$('menuStatus').textContent='Ошибка P2P: '+(e.message||'проверь интернет');toast('Ошибка P2P: '+(e.message||'связь'))});
 }
 function makePeer(id){return new Promise((resolve,reject)=>{if(!window.Peer){reject(new Error('Не загрузилась библиотека PeerJS. Проверь интернет.'));return}let settled=false;const p=new window.Peer(id,{debug:1});const timeout=setTimeout(()=>{if(!settled){settled=true;p.destroy();reject(new Error('Сервис связи не ответил за 15 секунд'))}},15000);p.on('open',()=>{if(settled)return;settled=true;clearTimeout(timeout);resolve(p)});p.on('error',e=>{const message=e&& (e.type||e.message)||'неизвестная ошибка';if(!settled){settled=true;clearTimeout(timeout);reject(new Error(message))}else{console.warn('PeerJS',e);if(netRole==='guest'){$('menuStatus').textContent='Ошибка сервера связи: '+message;$('join').disabled=false;setStatus('Ошибка P2P','#d18d70');toast('Ошибка P2P: '+message)}}});p.on('disconnected',()=>{if(netRole==='guest'){setStatus('Потеряна связь с сервером','#d18d70');$('menuStatus').textContent='Потеряна связь с сервером сигнализации. Попробуй подключиться снова.';$('join').disabled=false}})})}
 $('solo').onclick=()=>{netRole='solo';loadPlayerState('solo');selectWorld('solo');setStatus('Одиночный режим');startWorld()};
