@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101813">
-<title>Тихий лес — кооператив · build 0.9.0</title>
+<title>Тихий лес — кооператив · build 0.9.1</title>
 <style>
 :root{color-scheme:dark;--glass:rgba(12,19,16,.72);--line:rgba(255,255,255,.13);--cream:#e9e5d5;--gold:#d8b67a;--green:#a6c49c}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101813;color:var(--cream);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -199,17 +199,17 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
   <div id="roomBox" class="glass"><div class="room-overline">ТВОЙ МИР · ПРИГЛАШЕНИЕ</div><div id="roomCode">—</div><div class="room-actions"><button class="btn secondary" id="copyRoom">КОПИРОВАТЬ ССЫЛКУ</button><button class="btn primary" id="shareRoom">ОТПРАВИТЬ</button></div><button class="btn secondary" id="openSecondCopy">ОТКРЫТЬ ВТОРУЮ КОПИЮ НА ЭТОМ ТЕЛЕФОНЕ</button></div>
   <div id="centerMark"></div>
   <div id="bottomHint" class="glass">W A S D — движение · SHIFT — бег · МЫШЬ — обзор</div>
-  <div id="desktopHint">WASD ДВИЖЕНИЕ · SHIFT БЕГ · SPACE ПРЫЖОК · V ПРИСЕСТЬ · Z ОТДЫХ · МЫШЬ ОБЗОР</div>
+  <div id="desktopHint">WASD ДВИЖЕНИЕ · SHIFT БЕГ · SPACE ПРЫЖОК · V ПРИСЕСТЬ · T ФАКЕЛ · Z ОТДЫХ · МЫШЬ ОБЗОР</div>
 </div>
 <div id="moveZone"></div><div id="lookZone"></div>
 <div id="stickBase"><div class="stick-ring"></div><div id="stickKnob"></div></div>
 <button id="sprint">БЕГ</button><button id="camp">↶ К КОСТРУ</button>
-<button id="gather" class="surv-action">ОБЫСКАТЬ</button><button id="eat" class="surv-action">СЪЕСТЬ ЯГОДЫ</button><button id="drink" class="surv-action">ВЫПИТЬ ВОДУ</button>
+<button id="gather" class="surv-action">СБОР / ПРУД</button><button id="eat" class="surv-action">СЪЕСТЬ ЯГОДЫ</button><button id="drink" class="surv-action">ВЫПИТЬ ВОДУ</button>
 <div id="extraActions"><button id="chopBtn">РУБИТЬ</button><button id="craftBtn">КРАФТ</button><button id="buildBtn">СТРОИТЬ</button><button id="mapBtn">КАРТА</button><button id="torchBtn">ФАКЕЛ</button><button id="jumpBtn">ПРЫЖОК</button><button id="crouchBtn">ПРИСЕСТЬ</button><button id="restBtn">ОТДОХНУТЬ</button><button id="chatAction">ЧАТ</button><button id="pauseAction">МЕНЮ</button></div>
 <div id="chatPanel"><div id="chatCard"><div class="chatHead"><b>ЧАТ ПУТЕШЕСТВЕННИКОВ</b><button id="closeChat">✕</button></div><div id="chatLog" aria-live="polite"></div><div class="chatCompose"><input id="chatInput" maxlength="120" placeholder="Напиши сообщение…" autocomplete="off"><button id="sendChat">ОТПРАВИТЬ</button></div><div class="chatNote">Чат доступен участникам твоей комнаты.</div></div></div><div id="gamePanel"><div id="gamePanelCard"></div></div>
 <div id="toast"></div>
 <div id="menu"><div id="menuCard">
- <header class="front-header"><div class="front-brand"><span class="brand-symbol">✳</span><div><b>QUIET WOODS</b><small>WILDERNESS SURVIVAL</small></div></div><div class="front-version">BUILD 0.9 · SEASONS & WILDLIFE</div></header>
+ <header class="front-header"><div class="front-brand"><span class="brand-symbol">✳</span><div><b>QUIET WOODS</b><small>WILDERNESS SURVIVAL</small></div></div><div class="front-version">BUILD 0.9.1 · LIVING FOREST</div></header>
  <nav class="front-nav"><button class="front-tab active" data-screen="play">ИГРАТЬ</button><button class="front-tab" data-screen="servers">СЕРВЕРЫ</button><button class="front-tab" data-screen="character">ПЕРСОНАЖ</button><button class="front-tab" data-screen="settings">НАСТРОЙКИ</button></nav>
  <main class="front-main">
   <section class="front-screen active" id="screen-play"><div class="front-hero"><div class="eyebrow">THE FOREST IS WAITING</div><h1>Тихий лес</h1><p>Исследуй неизвестные места. Собирай ресурсы. Построй убежище. Выживи в одиночку или вместе.</p></div><div class="play-layout"><div class="feature-tile"><div class="feature-image">✦</div><div class="feature-copy"><b>ОДИНОЧНОЕ ВЫЖИВАНИЕ</b><span>Продолжи свой мир или начни новое путешествие.</span></div><button class="btn primary" id="solo">НАЧАТЬ ИГРУ <span>→</span></button></div><div class="feature-tile compact"><div class="feature-copy"><b>ИГРА С ДРУГОМ</b><span>Создай приватную комнату бесплатно.</span></div><button class="btn" id="host">СОЗДАТЬ КОМНАТУ</button><button class="btn secondary" id="roomsBtn">ОТКРЫТЬ СПИСОК СЕРВЕРОВ</button></div></div><div id="menuStatus">Прогресс сохраняется на этом устройстве.</div><div id="inviteBanner"><span class="invite-icon">✉</span><span>Тебя пригласили в лес. Нажми «Войти к другу».</span></div></section>
@@ -371,7 +371,7 @@ function makeChunk(cx,cz){
  const grassCount=MOBILE?90:250;const grasses=instanced(group,shared.grass,matGrass,grassCount);for(let i=0;i<grassCount;i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.65+rand()*1.1;setInstance(grasses,i,wx,terrain(wx,wz)+s*.2,wz,s,s,s,rand()*6.28)}grasses.instanceMatrix.needsUpdate=true;
  const rocks=instanced(group,shared.rock,matRock,MOBILE?7:13);for(let i=0;i<(MOBILE?7:13);i++){const x=(rand()-.5)*CHUNK,z=(rand()-.5)*CHUNK,wx=cx*CHUNK+CHUNK/2+x,wz=cz*CHUNK+CHUNK/2+z,s=.25+rand()*.55;setInstance(rocks,i,wx,terrain(wx,wz)+s*.45,wz,s*1.2,s*.8,s,rand()*6.28);obstacles.push({x:wx,z:wz,r:s*.8})}rocks.instanceMatrix.needsUpdate=true;rocks.castShadow=true;
  // Процедурная фауна: зайцы и осторожные олени.
- for(let ai=0;ai<(MOBILE?2:3);ai++){
+ for(let ai=0;ai<2;ai++){
   const ax=cx*CHUNK+5+rand()*(CHUNK-10),az=cz*CHUNK+5+rand()*(CHUNK-10),animal=new THREE.Group(),kind=ai===0?'rabbit':'deer';
   if(kind==='rabbit'){
    const body=new THREE.Mesh(wildGeo.body,matRabbit);body.rotation.z=Math.PI/2;body.position.y=.23;
@@ -636,7 +636,7 @@ $('camp').addEventListener('click',goCampfire);$('torchBtn').addEventListener('c
  $('gather').addEventListener('click',searchSupplies);$('eat').addEventListener('click',eatBerries);$('drink').addEventListener('click',drinkWater);$('chopBtn').addEventListener('click',chopTree);$('craftBtn').addEventListener('click',()=>openGamePanel('craft'));$('buildBtn').addEventListener('click',()=>openGamePanel('build'));$('mapBtn').addEventListener('click',()=>openGamePanel('map'));$('pauseBtn').addEventListener('click',()=>openGamePanel('pause'));$('pauseAction').addEventListener('click',()=>openGamePanel('pause'));
 
 // ---------- Онлайн без игрового сервера: PeerJS + WebRTC ----------
-let peer=null,connection=null,netRole='solo',lastSend=0,roomInvite='';
+let peer=null,connection=null,netRole='solo',lastSend=0,roomInvite='',networkPing=0,lastPingAt=0;
 const setStatus=(text,color='#b5b69d')=>{$('netLabel').textContent=text;$('netDot').style.background=color;$('netDot').style.color=color};
 function toast(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.remove('show'),2300)}
 function playerName(){return ($('playerName').value.trim()||'Путник').slice(0,18)}
@@ -726,6 +726,8 @@ function attachConnection(c){if(connection&&connection!==c){c.close();return}con
  let openTimer=setTimeout(()=>{if(!c.open){setStatus('Нет ответа от комнаты','#d18d70');toast('Не удалось подключиться за 18 секунд. Проверь ссылку и интернет.');$('join').disabled=false;$('menuStatus').textContent='Подключение не удалось. Попробуй ещё раз.';try{c.close()}catch{}}},18000);
  c.on('open',()=>{clearTimeout(openTimer);if(netRole==='host'){setStatus('Игрок подключается…','#dfc17f')}else{try{c.send({type:'hello',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw});setStatus('Связь установлена, ждём ответ…','#dfc17f')}catch(e){setStatus('Не удалось отправить приветствие','#d18d70');toast('Ошибка отправки данных: '+(e.message||'связь'))}}});
  c.on('data',packet=>{if(!packet||typeof packet!=='object')return;
+  if(packet.type==='ping'){try{c.send({type:'pong',sentAt:packet.sentAt})}catch(e){}}
+  if(packet.type==='pong'&&Number.isFinite(packet.sentAt)){networkPing=Math.max(0,Math.round(performance.now()-packet.sentAt));$('netLabel').textContent='P2P · '+networkPing+' мс'}
   if(packet.type==='treeRemoved'&&typeof packet.id==='string'){removedTrees.add(packet.id);const t=treeRecords.find(v=>v.id===packet.id);if(t)rebuildChunk(Math.floor(t.wx/CHUNK),Math.floor(t.wz/CHUNK));savePlayerState(true)}
   if(packet.type==='hello'&&netRole==='host'){createRemote(packet.name||'Друг',packet.profile||{});remoteTarget={x:Number(packet.x)||px+2,z:Number(packet.z)||pz+2,yaw:Number(packet.yaw)||0};c.send({type:'welcome',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw});sendWorldSnapshot(c);setStatus('Друг подключён','#8cc58c');toast(`${remoteName} присоединился`)}
   else if(packet.type==='welcome'&&netRole==='guest'){createRemote(packet.name||'Хозяин',packet.profile||{});remoteTarget={x:Number(packet.x)||0,z:Number(packet.z)||0,yaw:Number(packet.yaw)||0};if(!hasLocalSave){px=(packet.x||0)+2.4;pz=(packet.z||0)+1.4}setStatus('Вы вместе в лесу','#8cc58c');$('join').disabled=false;$('menuStatus').textContent='Соединение установлено. Приятной игры!';savePlayerState(true);startWorld();toast('Подключение установлено!')}
@@ -779,6 +781,7 @@ function animate(){requestAnimationFrame(animate);const now=performance.now();if
  updateSurvival(dt,now);updateChunks();updateWildlife(dt,now);updateSnow(dt,now);updateRain(dt,now);for(const ripple of waterRipples){const scale=.78+Math.sin(now*.0014+ripple.phase)*.18;ripple.mesh.scale.set(scale,scale,scale);ripple.mesh.material.opacity=.11+scale*.08}for(const sh of windShaders)sh.uniforms.uForestWindTime.value=now*.00032;campfire.position.y=terrain(0,0);for(const f of fireVisuals){f.flame.scale.y=.92+Math.sin(now*.012+f.phase)*.15;f.core.scale.y=.88+Math.sin(now*.017+f.phase)*.12;f.light.intensity=1.8+Math.sin(now*.014+f.phase)*.3}flame.scale.y=.92+Math.sin(now*.012)*.13;flame.rotation.y=now*.001;flameCore.scale.y=.88+Math.sin(now*.017)*.15;fireLight.intensity=2.0+Math.sin(now*.014)*.35;
  sun.position.set(px-34,terrain(px,pz)+42,pz-20);sun.target.position.set(px,terrain(px,pz),pz);
  if(connection&&connection.open&&now-lastSend>85){lastSend=now;try{connection.send({type:'state',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw,health,hunger,thirst,dayTime,worldDay,weather})}catch(e){}}
+ if(connection&&connection.open&&now-lastPingAt>3000){lastPingAt=now;try{connection.send({type:'ping',sentAt:performance.now()})}catch(e){}}
  if(now-lastHud>180){lastHud=now;$('position').textContent=`X ${px.toFixed(0)} · Z ${pz.toFixed(0)}`}if(now-lastMapDraw>450&&$('gamePanel').classList.contains('visible')&&$('worldMap')){lastMapDraw=now;drawWorldMap();}if(now-lastSaveAt>1100)savePlayerState()
  renderer.render(scene,camera)
 }
