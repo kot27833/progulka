@@ -924,9 +924,16 @@ function animate(){requestAnimationFrame(animate);const now=performance.now();if
   localAvatar.position.set(px,terrain(px,pz)+verticalOffset,pz);localAvatar.rotation.y=yaw;
   localAvatar.scale.y=THREE.MathUtils.lerp(localAvatar.scale.y,crouched?.72:1,1-Math.exp(-dt*12));
   const lm=localAvatar.userData.motion;if(lm){lm.phase+=dt*(sprinting?14:moving?9:0);const swing=moving?Math.sin(lm.phase)*.48:0;lm.legs[0].rotation.x=swing;lm.legs[1].rotation.x=-swing;lm.arms[0].rotation.x=-swing*.52;lm.arms[1].rotation.x=swing*.52}
-  const groundY=terrain(px,pz),distance=4.2;
-  const desired=new THREE.Vector3(px+Math.sin(yaw)*distance,groundY+2.65+verticalOffset,pz+Math.cos(yaw)*distance);
-  camera.position.lerp(desired,1-Math.exp(-dt*7));camera.lookAt(px,groundY+1.32+verticalOffset,pz);camera.rotateX(pitch*.58);arms.visible=false;
+  const groundY=terrain(px,pz),cameraDx=Math.sin(yaw),cameraDz=Math.cos(yaw);let distance=4.2;
+  for(const list of obstaclesByChunk.values())for(const obstacle of list){
+   const vx=obstacle.x-px,vz=obstacle.z-pz,along=vx*cameraDx+vz*cameraDz;
+   if(along<=.05||along>=distance)continue;
+   const side=vx-cameraDx*along,depth=vz-cameraDz*along,radius=(obstacle.r||.45)+.34,sideSq=side*side+depth*depth;
+   if(sideSq<radius*radius)distance=Math.min(distance,Math.max(1.15,along-Math.sqrt(radius*radius-sideSq)-.18));
+  }
+  if(remote){const vx=remote.position.x-px,vz=remote.position.z-pz,along=vx*cameraDx+vz*cameraDz,side=vx-cameraDx*along,depth=vz-cameraDz*along;if(along>.05&&along<distance&&side*side+depth*depth<.95)distance=Math.max(1.15,along-.55)}
+  const desired=new THREE.Vector3(px+cameraDx*distance,groundY+2.65+verticalOffset,pz+cameraDz*distance);
+  camera.position.lerp(desired,1-Math.exp(-dt*9));camera.lookAt(px,groundY+1.32+verticalOffset,pz);camera.rotateX(pitch*.58);arms.visible=false;
  }else{
   if(localAvatar)localAvatar.visible=false;camera.position.set(px,terrain(px,pz)+(crouched?1.1:1.72)+verticalOffset+bob,pz);
   camera.rotation.set(pitch,yaw,moving?Math.sin(walkClock*.5)*.006:0,'YXZ');arms.visible=false;
