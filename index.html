@@ -715,6 +715,11 @@ function updateSurvival(dt,now){
 function nearCampfire(){return Math.hypot(px,pz)<3.8||builtShelters.some(b=>Math.hypot(px-b.x,pz-b.z)<3.6)||builtFires.some(b=>Math.hypot(px-b.x,pz-b.z)<3.8)}
 function restAtCamp(){
  if(!nearCampfire()){toast('Для отдыха подойди к костру или укрытию');return}
+ if(netRole==='guest'){
+  if(!connection||!connection.open){toast('Нет связи с хозяином мира');return}
+  try{connection.send({type:'restRequest',x:px,z:pz});toast('Просишь напарника устроить привал…')}catch(e){toast('Не удалось попросить привал')}
+  return;
+ }
  worldDay++;dayTime=6.5;applySeason();weather=seasonIndex===3?'Снег':'Ясно';health=Math.min(100,health+14);stamina=100;hunger=Math.max(0,hunger-5);thirst=Math.max(0,thirst-6);
  renderSurvivalHUD();savePlayerState(true);
  if(connection&&connection.open)try{connection.send({type:'rest',dayTime:dayTime,worldDay:worldDay,weather:weather})}catch(e){}
@@ -1041,6 +1046,15 @@ function attachConnection(c){if(connection&&connection!==c){c.close();return}con
  let openTimer=setTimeout(()=>{if(!c.open){setStatus('Нет ответа от комнаты','#d18d70');toast('Не удалось подключиться за 18 секунд. Проверь ссылку и интернет.');$('join').disabled=false;$('menuStatus').textContent='Подключение не удалось. Попробуй ещё раз.';try{c.close()}catch{}}},18000);
  c.on('open',()=>{clearTimeout(openTimer);if(netRole==='host'){setStatus('Игрок подключается…','#dfc17f')}else{try{c.send({type:'hello',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw});setStatus('Связь установлена, ждём ответ…','#dfc17f')}catch(e){setStatus('Не удалось отправить приветствие','#d18d70');toast('Ошибка отправки данных: '+(e.message||'связь'))}}});
  c.on('data',packet=>{if(!packet||typeof packet!=='object')return;
+  if(packet.type==='restRequest'&&netRole==='host'&&Number.isFinite(packet.x)&&Number.isFinite(packet.z)){
+   const requestX=packet.x,requestZ=packet.z,nearRemote=!remoteTarget||Math.hypot(remoteTarget.x-requestX,remoteTarget.z-requestZ)<8;
+   const nearFire=Math.hypot(requestX,requestZ)<3.8||builtShelters.some(b=>Math.hypot(requestX-b.x,requestZ-b.z)<3.6)||builtFires.some(b=>Math.hypot(requestX-b.x,requestZ-b.z)<3.8);
+   if(nearRemote&&nearFire){
+    worldDay++;dayTime=6.5;applySeason();weather=seasonIndex===3?'Снег':'Ясно';savePlayerState(true);
+    try{c.send({type:'rest',dayTime,worldDay,weather})}catch(e){}
+    toast('Напарник устроил привал. Наступило утро.');
+   }else try{c.send({type:'restDenied'})}catch(e){}
+  }
   if(packet.type==='fishRequest'&&netRole==='host'&&Number.isFinite(packet.x)&&Number.isFinite(packet.z)){
    const requestX=packet.x,requestZ=packet.z,nearRemote=!remoteTarget||Math.hypot(remoteTarget.x-requestX,remoteTarget.z-requestZ)<8;
    if(nearRemote){
@@ -1078,7 +1092,7 @@ function attachConnection(c){if(connection&&connection!==c){c.close();return}con
    else if(packet.type==='shelterBuilt'&&Number.isFinite(packet.x)&&Number.isFinite(packet.z)){
     if(!builtShelters.some(b=>Math.hypot(b.x-packet.x,b.z-packet.z)<.5)){builtShelters.push({x:packet.x,z:packet.z});drawShelter(packet.x,packet.z);savePlayerState(true);toast('Друг построил укрытие')}
    }
-   else if(packet.type==='searched'&&typeof packet.id==='string'){searchedCells.add(packet.id);savePlayerState(true)}else if(packet.type==='chat'){addChatMessage(packet.name||'Друг',String(packet.text||'').slice(0,120),false)}else if(packet.type==='rest'&&Number.isFinite(packet.dayTime)){const incomingDay=Number.isFinite(packet.worldDay)?packet.worldDay:worldDay;const changed=incomingDay!==worldDay;worldDay=incomingDay;dayTime=packet.dayTime;if(typeof packet.weather==='string')weather=packet.weather;if(changed){seasonIndex=-1;applySeason()}toast('Друг устроил привал. Наступило утро')}
+   else if(packet.type==='searched'&&typeof packet.id==='string'){searchedCells.add(packet.id);savePlayerState(true)}else if(packet.type==='chat'){addChatMessage(packet.name||'Друг',String(packet.text||'').slice(0,120),false)}else if(packet.type==='rest'&&Number.isFinite(packet.dayTime)){const incomingDay=Number.isFinite(packet.worldDay)?packet.worldDay:worldDay;const changed=incomingDay!==worldDay;worldDay=incomingDay;dayTime=packet.dayTime;if(typeof packet.weather==='string')weather=packet.weather;if(changed){seasonIndex=-1;applySeason()}health=Math.min(100,health+14);stamina=100;hunger=Math.max(0,hunger-5);thirst=Math.max(0,thirst-6);renderSurvivalHUD();savePlayerState(true);toast('Друг устроил привал. Наступило утро')}else if(packet.type==='restDenied'){toast('Хозяин не подтвердил привал: подойди ближе к костру или укрытию')}
  });
  c.on('close',()=>{clearTimeout(openTimer);handleConnectionEnd(c,'Соединение закрыто. Можно попробовать снова.');$('join').disabled=false});c.on('error',e=>{clearTimeout(openTimer);handleConnectionEnd(c,'Ошибка P2P: '+(e.message||'связь'));$('join').disabled=false;$('menuStatus').textContent='Ошибка P2P: '+(e.message||'проверь интернет')});
 }
