@@ -591,8 +591,9 @@ function createRemote(name,appearance={}){
  const mat=(color,roughness=.9,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
  const jacket=mat(appearance.jacket||0x465b43),jacketDark=mat(shadeColor(appearance.jacket||'#465b43',-28)),pants=mat(appearance.pants||0x303b42),skin=mat(0xb98567),boots=mat(0x171b1b),pack=mat(0x283e37),metal=mat(0x8b8b78,.45,.55),hair=mat(appearance.hair||0x30271f),eye=mat(0x171b19,.4);
  const add=(geo,m,x,y,z,sx=1,sy=1,sz=1,rz=0)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.z=rz;o.castShadow=true;o.receiveShadow=true;remote.add(o);return o};
+ const remoteMotion={legs:[],arms:[],phase:Math.random()*6.28};
  // Legs, boots and layered outdoor trousers
- add(new THREE.CapsuleGeometry(.135,.62,5,10),pants,-.17,.48,0,1,1,1,-.025);add(new THREE.CapsuleGeometry(.135,.62,5,10),pants,.17,.48,0,1,1,1,.025);
+ const remoteLegL=add(new THREE.CapsuleGeometry(.135,.62,5,10),pants,-.17,.48,0,1,1,1,-.025);const remoteLegR=add(new THREE.CapsuleGeometry(.135,.62,5,10),pants,.17,.48,0,1,1,1,.025);remoteMotion.legs.push(remoteLegL,remoteLegR);
  add(new THREE.BoxGeometry(.27,.16,.43),boots,-.17,.12,-.07);add(new THREE.BoxGeometry(.27,.16,.43),boots,.17,.12,-.07);
  // Torso, collar, jacket panels and belt
  add(new THREE.CapsuleGeometry(.31,.67,7,14),jacket,0,1.18,0,1,.94,.78);
@@ -601,7 +602,7 @@ function createRemote(name,appearance={}){
  add(new THREE.BoxGeometry(.62,.09,.43),jacketDark,0,.88,0);
  add(new THREE.BoxGeometry(.16,.12,.04),metal,0,.88,-.23);
  // Arms with cuffs and gloves
- for(const side of [-1,1]){add(new THREE.CapsuleGeometry(.105,.5,5,10),jacket,side*.39,1.17,0,1,1,1,side*.12);add(new THREE.CylinderGeometry(.09,.1,.13,10),jacketDark,side*.42,.82,0);add(new THREE.SphereGeometry(.105,12,10),boots,side*.42,.69,-.01);}
+ for(const side of [-1,1]){const arm=add(new THREE.CapsuleGeometry(.105,.5,5,10),jacket,side*.39,1.17,0,1,1,1,side*.12);remoteMotion.arms.push(arm);add(new THREE.CylinderGeometry(.09,.1,.13,10),jacketDark,side*.42,.82,0);add(new THREE.SphereGeometry(.105,12,10),boots,side*.42,.69,-.01);}
  // Backpack and shoulder straps
  add(new THREE.BoxGeometry(.42,.55,.24),pack,0,1.15,.29);for(const side of [-1,1])add(new THREE.BoxGeometry(.075,.58,.07),jacketDark,side*.22,1.2,-.18);
  // Neck, head, hood, hair, ears and simple face details
@@ -613,7 +614,7 @@ function createRemote(name,appearance={}){
  add(new THREE.BoxGeometry(.09,.025,.025),hair,0,1.88,-.245);
  // Fabric seams, pockets and straps
  for(const side of [-1,1]){add(new THREE.BoxGeometry(.16,.19,.025),jacketDark,side*.19,1.12,-.253);add(new THREE.BoxGeometry(.035,.32,.035),metal,side*.28,1.22,-.2);}
- const tag=nameSprite(remoteName);tag.scale.set(2.5,.52,1);tag.position.y=2.55;remote.add(tag);
+ remote.userData.motion=remoteMotion;const tag=nameSprite(remoteName);tag.scale.set(2.5,.52,1);tag.position.y=2.55;remote.add(tag);
  remote.traverse(o=>{if(o.isMesh){o.material.transparent=false;o.material.opacity=1;o.material.depthWrite=true}});
  scene.add(remote);remoteTarget={x:px+2,z:pz+2,yaw:0};
 }
@@ -738,7 +739,7 @@ function attachConnection(c){if(connection&&connection!==c){c.close();return}con
   if(packet.type==='treeRemoved'&&typeof packet.id==='string'){removedTrees.add(packet.id);const t=treeRecords.find(v=>v.id===packet.id);if(t)rebuildChunk(Math.floor(t.wx/CHUNK),Math.floor(t.wz/CHUNK));savePlayerState(true)}
   if(packet.type==='hello'&&netRole==='host'){createRemote(packet.name||'Друг',packet.profile||{});remoteTarget={x:Number(packet.x)||px+2,z:Number(packet.z)||pz+2,yaw:Number(packet.yaw)||0};c.send({type:'welcome',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw});sendWorldSnapshot(c);setStatus('Друг подключён','#8cc58c');toast(`${remoteName} присоединился`)}
   else if(packet.type==='welcome'&&netRole==='guest'){createRemote(packet.name||'Хозяин',packet.profile||{});remoteTarget={x:Number(packet.x)||0,z:Number(packet.z)||0,yaw:Number(packet.yaw)||0};if(!hasLocalSave){px=(packet.x||0)+2.4;pz=(packet.z||0)+1.4}setStatus('Вы вместе в лесу','#8cc58c');$('join').disabled=false;$('menuStatus').textContent='Соединение установлено. Приятной игры!';savePlayerState(true);startWorld();toast('Подключение установлено!')}
-  else if(packet.type==='state'){if(!remote)createRemote(packet.name||'Друг',packet.profile||{});if(packet.name&&packet.name!==remoteName)createRemote(packet.name,packet.profile||{});remoteTarget={x:Number(packet.x)||0,z:Number(packet.z)||0,yaw:Number(packet.yaw)||0,jumpY:Number(packet.jumpY)||0,crouched:!!packet.crouched};if(netRole==='guest'){const incomingDay=Number.isFinite(packet.worldDay)?packet.worldDay:worldDay;const seasonChanged=incomingDay!==worldDay;worldDay=incomingDay;if(Number.isFinite(packet.dayTime))dayTime=packet.dayTime;if(typeof packet.weather==='string')weather=packet.weather;if(seasonChanged){seasonIndex=-1;applySeason()}}}
+  else if(packet.type==='state'){if(!remote)createRemote(packet.name||'Друг',packet.profile||{});if(packet.name&&packet.name!==remoteName)createRemote(packet.name,packet.profile||{});remoteTarget={x:Number(packet.x)||0,z:Number(packet.z)||0,yaw:Number(packet.yaw)||0,jumpY:Number(packet.jumpY)||0,crouched:!!packet.crouched,moving:!!packet.moving,sprinting:!!packet.sprinting};if(netRole==='guest'){const incomingDay=Number.isFinite(packet.worldDay)?packet.worldDay:worldDay;const seasonChanged=incomingDay!==worldDay;worldDay=incomingDay;if(Number.isFinite(packet.dayTime))dayTime=packet.dayTime;if(typeof packet.weather==='string')weather=packet.weather;if(seasonChanged){seasonIndex=-1;applySeason()}}}
    else if(packet.type==='worldSnapshot'&&netRole==='guest'){
   if(Number.isFinite(packet.worldDay))worldDay=packet.worldDay;if(Number.isFinite(packet.dayTime))dayTime=packet.dayTime;if(typeof packet.weather==='string')weather=packet.weather;
   removedTrees.clear();for(const id of Array.isArray(packet.removedTrees)?packet.removedTrees:[])if(typeof id==='string')removedTrees.add(id);
@@ -784,10 +785,10 @@ function animate(){requestAnimationFrame(animate);const now=performance.now();if
   if(moving&&onGround){walkStepTimer-=dt;if(walkStepTimer<=0){playForestStep();walkStepTimer=sprinting?.34:crouched?.78:.54}}else walkStepTimer=0;
  }
  const bob=moving?Math.sin(walkClock)*.028:0;camera.position.set(px,terrain(px,pz)+(crouched?1.1:1.72)+verticalOffset+bob,pz);camera.rotation.set(pitch,yaw,moving?Math.sin(walkClock*.5)*.006:0,'YXZ');arms.position.y=-.42+(moving?Math.sin(walkClock)*.018:0);
- if(remote&&remoteTarget){const a=1-Math.exp(-dt*11);remote.position.x=THREE.MathUtils.lerp(remote.position.x,remoteTarget.x,a);remote.position.z=THREE.MathUtils.lerp(remote.position.z,remoteTarget.z,a);remote.position.y=THREE.MathUtils.lerp(remote.position.y,terrain(remote.position.x,remote.position.z)+(remoteTarget.jumpY||0),a);remote.scale.y=THREE.MathUtils.lerp(remote.scale.y,remoteTarget.crouched?.72:1,a);remote.rotation.y=remoteTarget.yaw}
+ if(remote&&remoteTarget){const a=1-Math.exp(-dt*11);remote.position.x=THREE.MathUtils.lerp(remote.position.x,remoteTarget.x,a);remote.position.z=THREE.MathUtils.lerp(remote.position.z,remoteTarget.z,a);remote.position.y=THREE.MathUtils.lerp(remote.position.y,terrain(remote.position.x,remote.position.z)+(remoteTarget.jumpY||0),a);remote.scale.y=THREE.MathUtils.lerp(remote.scale.y,remoteTarget.crouched?.72:1,a);remote.rotation.y=remoteTarget.yaw;const motion=remote.userData.motion;if(motion){motion.phase+=dt*(remoteTarget.sprinting?14:remoteTarget.moving?9:0);const swing=remoteTarget.moving?Math.sin(motion.phase)*.48:0;motion.legs[0].rotation.x=swing;motion.legs[1].rotation.x=-swing;motion.arms[0].rotation.x=-swing*.52;motion.arms[1].rotation.x=swing*.52}}
  updateSurvival(dt,now);updateChunks();updateWildlife(dt,now);updateSnow(dt,now);updateRain(dt,now);for(const ripple of waterRipples){const scale=.78+Math.sin(now*.0014+ripple.phase)*.18;ripple.mesh.scale.set(scale,scale,scale);ripple.mesh.material.opacity=.11+scale*.08}for(const sh of windShaders)sh.uniforms.uForestWindTime.value=now*.00032;campfire.position.y=terrain(0,0);for(const f of fireVisuals){f.flame.scale.y=.92+Math.sin(now*.012+f.phase)*.15;f.core.scale.y=.88+Math.sin(now*.017+f.phase)*.12;f.light.intensity=1.8+Math.sin(now*.014+f.phase)*.3}flame.scale.y=.92+Math.sin(now*.012)*.13;flame.rotation.y=now*.001;flameCore.scale.y=.88+Math.sin(now*.017)*.15;fireLight.intensity=2.0+Math.sin(now*.014)*.35;
  sun.position.set(px-34,terrain(px,pz)+42,pz-20);sun.target.position.set(px,terrain(px,pz),pz);
- if(connection&&connection.open&&now-lastSend>85){lastSend=now;try{connection.send({type:'state',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw,health,hunger,thirst,dayTime,worldDay,weather,jumpY:verticalOffset,crouched})}catch(e){}}
+ if(connection&&connection.open&&now-lastSend>85){lastSend=now;try{connection.send({type:'state',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw,health,hunger,thirst,dayTime,worldDay,weather,jumpY:verticalOffset,crouched,moving,sprinting})}catch(e){}}
  if(connection&&connection.open&&now-lastPingAt>3000){lastPingAt=now;try{connection.send({type:'ping',sentAt:performance.now()})}catch(e){}}
  if(now-lastHud>180){lastHud=now;$('position').textContent=`X ${px.toFixed(0)} · Z ${pz.toFixed(0)}`}if(now-lastMapDraw>450&&$('gamePanel').classList.contains('visible')&&$('worldMap')){lastMapDraw=now;drawWorldMap();}if(now-lastSaveAt>1100)savePlayerState()
  renderer.render(scene,camera)
