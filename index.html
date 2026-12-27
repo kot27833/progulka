@@ -283,6 +283,16 @@ const torchFlameMat=new THREE.MeshStandardMaterial({color:0xff9a43,emissive:0xff
 const torchFlame=new THREE.Mesh(new THREE.ConeGeometry(.075,.24,7),torchFlameMat);torchFlame.position.y=.16;torchProp.add(torchFlame);
 const torchCore=new THREE.Mesh(new THREE.ConeGeometry(.035,.14,6),new THREE.MeshBasicMaterial({color:0xffe6a1}));torchCore.position.y=.16;torchProp.add(torchCore);
 torchProp.visible=false;camera.add(torchProp);
+function createFishingRodVisual(){
+ const g=new THREE.Group(),wood=new THREE.MeshStandardMaterial({color:0x62462d,roughness:.88}),thread=new THREE.LineBasicMaterial({color:0xd9d3ba,transparent:true,opacity:.8});
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.012,.032,1.35,7),wood);pole.position.y=.56;pole.castShadow=true;g.add(pole);
+ const grip=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.24,7),new THREE.MeshStandardMaterial({color:0x302a22,roughness:.95}));grip.position.y=.12;g.add(grip);
+ const lineGeometry=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,1.22,-.38),new THREE.Vector3(.08,.88,-.95)]);
+ const line=new THREE.Line(lineGeometry,thread);g.add(line);
+ const bobber=new THREE.Mesh(new THREE.SphereGeometry(.055,8,7),new THREE.MeshStandardMaterial({color:0xd94e3d,roughness:.4,emissive:0x3d0904,emissiveIntensity:.3}));bobber.position.set(.08,.88,-.95);g.add(bobber);
+ g.rotation.set(-.58,0,-.14);g.visible=false;return g;
+}
+const firstPersonRod=createFishingRodVisual();firstPersonRod.position.set(.39,-.43,-.68);camera.add(firstPersonRod);
 const renderer=new THREE.WebGLRenderer({antialias:!LOW_SPEC,powerPreference:'high-performance',stencil:false,depth:true});
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.0:1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.98;renderer.shadowMap.enabled=!MOBILE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
@@ -527,7 +537,7 @@ let currentSaveKey=SAVE_PREFIX+'solo',hasLocalSave=false,lastSaveAt=0,lookSensit
 let health=100,hunger=100,thirst=100,stamina=100,temperature=20,dayTime=9.5,weather='Ясно',weatherTimer=0,axeDurability=0;
 const inventory={berries:2,water:2,wood:0,stone:0,branches:0,bandages:0,torches:0,rod:0,fishRaw:0,fishCooked:0},searchedCells=new Set(),removedTrees=new Set(),harvestedNodes=new Set(),builtShelters=[],shelterVisuals=[],builtFires=[],fireVisuals=[];
 let treeRecords=[];const visitedCells=new Set();
-let survivalHudAt=0,lastFishingAt=0,lastRemoteFishingAt=0;
+let survivalHudAt=0,lastFishingAt=0,lastRemoteFishingAt=0,fishingUntil=0;
 function updatePondFish(dt,now){
  for(const fish of pondFishNodes){
   fish.angle+=fish.speed*dt;
@@ -622,7 +632,7 @@ function fishAtPond(){
  if(!inventory.rod){toast('Сначала сделай удочку в меню крафта');return}
  let pond=null,distance=Infinity;for(const w of waterSources){const d=Math.hypot(px-w.x,pz-w.z);if(d<w.r+2.2&&d<distance){pond=w;distance=d}}
  if(!pond){toast('Рыбачить можно только у лесного пруда');return}
- const now=performance.now();if(now-lastFishingAt<3500){toast('Подожди немного перед следующим забросом');return}lastFishingAt=now;
+ const now=performance.now();if(now-lastFishingAt<3500){toast('Подожди немного перед следующим забросом');return}lastFishingAt=now;fishingUntil=now+2600;
  if(netRole==='guest'){
   if(!connection||!connection.open){toast('Нет связи с хозяином мира');return}
   try{connection.send({type:'fishRequest',x:px,z:pz});toast('Забросил удочку…')}catch(e){toast('Не удалось отправить заброс')}
@@ -765,6 +775,7 @@ function createLocalAvatar(){
  add(new THREE.SphereGeometry(.24,14,10),hair,0,2.035,.015,1,.62,1);
  add(new THREE.BoxGeometry(.07,.04,.035),boots,-.085,1.94,-.209);add(new THREE.BoxGeometry(.07,.04,.035),boots,.085,1.94,-.209);
  const tag=nameSprite(playerName());tag.scale.set(2.25,.48,1);tag.position.y=2.55;avatar.add(tag);
+ const avatarRod=createFishingRodVisual();avatarRod.position.set(.41,.72,.01);avatar.add(avatarRod);avatar.userData.fishingRod=avatarRod;
  const avatarTorch=new THREE.Group();avatarTorch.position.set(.43,.76,-.06);
  const avatarTorchWood=new THREE.MeshStandardMaterial({color:0x59402b,roughness:.96});
  const avatarTorchMetal=new THREE.MeshStandardMaterial({color:0x73705d,roughness:.76,metalness:.18});
@@ -823,7 +834,7 @@ function createRemote(name,appearance={}){
  add(new THREE.BoxGeometry(.09,.025,.025),hair,0,1.88,-.245);
  // Fabric seams, pockets and straps
  for(const side of [-1,1]){add(new THREE.BoxGeometry(.16,.19,.025),jacketDark,side*.19,1.12,-.253);add(new THREE.BoxGeometry(.035,.32,.035),metal,side*.28,1.22,-.2);}
- remote.userData.motion=remoteMotion;const tag=nameSprite(remoteName);tag.scale.set(2.5,.52,1);tag.position.y=2.55;remote.add(tag);
+ const remoteRod=createFishingRodVisual();remoteRod.position.set(.41,.72,.01);remote.add(remoteRod);remote.userData.fishingRod=remoteRod;remote.userData.motion=remoteMotion;const tag=nameSprite(remoteName);tag.scale.set(2.5,.52,1);tag.position.y=2.55;remote.add(tag);
  remote.traverse(o=>{if(o.isMesh){o.material.transparent=false;o.material.opacity=1;o.material.depthWrite=true}});
  scene.add(remote);remoteTarget={x:px+2,z:pz+2,yaw:0};
 }
@@ -978,7 +989,7 @@ function attachConnection(c){if(connection&&connection!==c){c.close();return}con
   if(packet.type==='treeRemoved'&&typeof packet.id==='string'){removedTrees.add(packet.id);const t=treeRecords.find(v=>v.id===packet.id);if(t)rebuildChunk(Math.floor(t.wx/CHUNK),Math.floor(t.wz/CHUNK));savePlayerState(true)}
   if(packet.type==='hello'&&netRole==='host'){createRemote(packet.name||'Друг',packet.profile||{});remoteTarget={x:Number(packet.x)||px+2,z:Number(packet.z)||pz+2,yaw:Number(packet.yaw)||0};c.send({type:'welcome',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw});sendWorldSnapshot(c);setStatus('Друг подключён','#8cc58c');toast(`${remoteName} присоединился`)}
   else if(packet.type==='welcome'&&netRole==='guest'){createRemote(packet.name||'Хозяин',packet.profile||{});remoteTarget={x:Number(packet.x)||0,z:Number(packet.z)||0,yaw:Number(packet.yaw)||0};if(!hasLocalSave){px=(packet.x||0)+2.4;pz=(packet.z||0)+1.4}setStatus('Вы вместе в лесу','#8cc58c');$('join').disabled=false;$('menuStatus').textContent='Соединение установлено. Приятной игры!';savePlayerState(true);startWorld();toast('Подключение установлено!')}
-  else if(packet.type==='state'){if(!remote)createRemote(packet.name||'Друг',packet.profile||{});if(packet.name&&packet.name!==remoteName)createRemote(packet.name,packet.profile||{});remoteTarget={x:Number(packet.x)||0,z:Number(packet.z)||0,yaw:Number(packet.yaw)||0,jumpY:Number(packet.jumpY)||0,crouched:!!packet.crouched,moving:!!packet.moving,sprinting:!!packet.sprinting};if(netRole==='guest'){const incomingDay=Number.isFinite(packet.worldDay)?packet.worldDay:worldDay;const seasonChanged=incomingDay!==worldDay;worldDay=incomingDay;if(Number.isFinite(packet.dayTime))dayTime=packet.dayTime;if(typeof packet.weather==='string')weather=packet.weather;if(seasonChanged){seasonIndex=-1;applySeason()}}}
+  else if(packet.type==='state'){if(!remote)createRemote(packet.name||'Друг',packet.profile||{});if(packet.name&&packet.name!==remoteName)createRemote(packet.name,packet.profile||{});remoteTarget={x:Number(packet.x)||0,z:Number(packet.z)||0,yaw:Number(packet.yaw)||0,jumpY:Number(packet.jumpY)||0,crouched:!!packet.crouched,moving:!!packet.moving,sprinting:!!packet.sprinting,fishing:!!packet.fishing};if(netRole==='guest'){const incomingDay=Number.isFinite(packet.worldDay)?packet.worldDay:worldDay;const seasonChanged=incomingDay!==worldDay;worldDay=incomingDay;if(Number.isFinite(packet.dayTime))dayTime=packet.dayTime;if(typeof packet.weather==='string')weather=packet.weather;if(seasonChanged){seasonIndex=-1;applySeason()}}}
    else if(packet.type==='worldSnapshot'&&netRole==='guest'){
   if(Number.isFinite(packet.worldDay))worldDay=packet.worldDay;if(Number.isFinite(packet.dayTime))dayTime=packet.dayTime;if(typeof packet.weather==='string')weather=packet.weather;
   removedTrees.clear();for(const id of Array.isArray(packet.removedTrees)?packet.removedTrees:[])if(typeof id==='string')removedTrees.add(id);
@@ -1028,7 +1039,7 @@ function animate(){requestAnimationFrame(animate);const now=performance.now();if
   if(!localAvatar)createLocalAvatar();localAvatar.visible=started;
   localAvatar.position.set(px,terrain(px,pz)+verticalOffset,pz);localAvatar.rotation.y=yaw;
   localAvatar.scale.y=THREE.MathUtils.lerp(localAvatar.scale.y,crouched?.72:1,1-Math.exp(-dt*12));
-  const lm=localAvatar.userData.motion;if(lm){lm.phase+=dt*(sprinting?14:moving?9:0);const swing=moving?Math.sin(lm.phase)*.48:0;lm.legs[0].rotation.x=swing;lm.legs[1].rotation.x=-swing;lm.arms[0].rotation.x=-swing*.52;lm.arms[1].rotation.x=swing*.52}
+  const isFishing=now<fishingUntil&&inventory.rod>0;if(localAvatar.userData.fishingRod)localAvatar.userData.fishingRod.visible=isFishing;if(lm){lm.phase+=dt*(sprinting?14:moving?9:0);const swing=moving?Math.sin(lm.phase)*.48:0;lm.legs[0].rotation.x=swing;lm.legs[1].rotation.x=-swing;lm.arms[0].rotation.x=isFishing?-1.08:-swing*.52;lm.arms[1].rotation.x=isFishing?-1.22:swing*.52}
   const groundY=terrain(px,pz),cameraDx=Math.sin(yaw),cameraDz=Math.cos(yaw);let distance=4.2;
   for(const list of obstaclesByChunk.values())for(const obstacle of list){
    const vx=obstacle.x-px,vz=obstacle.z-pz,along=vx*cameraDx+vz*cameraDz;
@@ -1043,11 +1054,11 @@ function animate(){requestAnimationFrame(animate);const now=performance.now();if
   if(localAvatar)localAvatar.visible=false;camera.position.set(px,terrain(px,pz)+(crouched?1.1:1.72)+verticalOffset+bob,pz);
   camera.rotation.set(pitch,yaw,moving?Math.sin(walkClock*.5)*.006:0,'YXZ');arms.visible=false;
  }
- arms.position.y=-.42+(moving?Math.sin(walkClock)*.018:0);
- if(remote&&remoteTarget){const a=1-Math.exp(-dt*11);remote.position.x=THREE.MathUtils.lerp(remote.position.x,remoteTarget.x,a);remote.position.z=THREE.MathUtils.lerp(remote.position.z,remoteTarget.z,a);remote.position.y=THREE.MathUtils.lerp(remote.position.y,terrain(remote.position.x,remote.position.z)+(remoteTarget.jumpY||0),a);remote.scale.y=THREE.MathUtils.lerp(remote.scale.y,remoteTarget.crouched?.72:1,a);remote.rotation.y=remoteTarget.yaw;const motion=remote.userData.motion;if(motion){motion.phase+=dt*(remoteTarget.sprinting?14:remoteTarget.moving?9:0);const swing=remoteTarget.moving?Math.sin(motion.phase)*.48:0;motion.legs[0].rotation.x=swing;motion.legs[1].rotation.x=-swing;motion.arms[0].rotation.x=-swing*.52;motion.arms[1].rotation.x=swing*.52}}
+ firstPersonRod.visible=performance.now()<fishingUntil&&inventory.rod>0&&!thirdPerson;arms.position.y=-.42+(moving?Math.sin(walkClock)*.018:0);
+ if(remote&&remoteTarget){const a=1-Math.exp(-dt*11);remote.position.x=THREE.MathUtils.lerp(remote.position.x,remoteTarget.x,a);remote.position.z=THREE.MathUtils.lerp(remote.position.z,remoteTarget.z,a);remote.position.y=THREE.MathUtils.lerp(remote.position.y,terrain(remote.position.x,remote.position.z)+(remoteTarget.jumpY||0),a);remote.scale.y=THREE.MathUtils.lerp(remote.scale.y,remoteTarget.crouched?.72:1,a);remote.rotation.y=remoteTarget.yaw;const isFishing=!!remoteTarget.fishing;if(remote.userData.fishingRod)remote.userData.fishingRod.visible=isFishing;const motion=remote.userData.motion;if(motion){motion.phase+=dt*(remoteTarget.sprinting?14:remoteTarget.moving?9:0);const swing=remoteTarget.moving?Math.sin(motion.phase)*.48:0;motion.legs[0].rotation.x=swing;motion.legs[1].rotation.x=-swing;motion.arms[0].rotation.x=isFishing?-1.08:-swing*.52;motion.arms[1].rotation.x=isFishing?-1.22:swing*.52}}
  updateSurvival(dt,now);updateSkyTexture(now);updateChunks();updatePondFish(dt,now);updateWildlife(dt,now);updateSnow(dt,now);updateRain(dt,now);if(now-lastHintUpdate>220){lastHintUpdate=now;updateInteractionHint()}if(torchOn){torchProp.visible=!thirdPerson;torchFlame.scale.y=1+Math.sin(now*.023)*.14;torchCore.scale.y=.9+Math.sin(now*.031)*.12;torchLight.intensity=thirdPerson?0:3.0+Math.sin(now*.017)*.32;if(localAvatar?.userData.torch){localAvatar.userData.torch.visible=true;localAvatar.userData.torchFlame.scale.y=1+Math.sin(now*.023)*.14;localAvatar.userData.torchCore.scale.y=.9+Math.sin(now*.031)*.12;localAvatar.userData.torchLight.intensity=2.2+Math.sin(now*.017)*.24}}else if(localAvatar?.userData.torch){localAvatar.userData.torch.visible=false;localAvatar.userData.torchLight.intensity=0}for(const ripple of waterRipples){const scale=.78+Math.sin(now*.0014+ripple.phase)*.18;ripple.mesh.scale.set(scale,scale,scale);ripple.mesh.material.opacity=.11+scale*.08}for(const sh of windShaders)sh.uniforms.uForestWindTime.value=now*.00032;campfire.position.y=terrain(0,0);for(const f of fireVisuals){f.flame.scale.y=.92+Math.sin(now*.012+f.phase)*.15;f.core.scale.y=.88+Math.sin(now*.017+f.phase)*.12;f.light.intensity=1.8+Math.sin(now*.014+f.phase)*.3}flame.scale.y=.92+Math.sin(now*.012)*.13;flame.rotation.y=now*.001;flameCore.scale.y=.88+Math.sin(now*.017)*.15;fireLight.intensity=2.0+Math.sin(now*.014)*.35;
  sun.position.set(px-34,terrain(px,pz)+42,pz-20);sun.target.position.set(px,terrain(px,pz),pz);
- if(connection&&connection.open&&now-lastSend>85){lastSend=now;try{connection.send({type:'state',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw,health,hunger,thirst,dayTime,worldDay,weather,jumpY:verticalOffset,crouched,moving,sprinting})}catch(e){}}
+ if(connection&&connection.open&&now-lastSend>85){lastSend=now;try{connection.send({type:'state',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw,health,hunger,thirst,dayTime,worldDay,weather,jumpY:verticalOffset,crouched,moving,sprinting,fishing:performance.now()<fishingUntil&&inventory.rod>0})}catch(e){}}
  if(connection&&connection.open&&now-lastPingAt>3000){lastPingAt=now;try{connection.send({type:'ping',sentAt:performance.now()})}catch(e){}}
  if(now-lastHud>180){lastHud=now;$('position').textContent=`X ${px.toFixed(0)} · Z ${pz.toFixed(0)}`}if(now-lastMapDraw>450&&$('gamePanel').classList.contains('visible')&&$('worldMap')){lastMapDraw=now;drawWorldMap();}if(now-lastSaveAt>1100)savePlayerState()
  renderer.render(scene,camera)
