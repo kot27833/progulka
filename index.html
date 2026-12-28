@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Тихий лес">
-<title>Тихий лес — кооператив · build 1.0.0</title>
+<title>Тихий лес — кооператив · build 1.1.0</title>
 <style>
 :root{color-scheme:dark;--glass:rgba(12,19,16,.72);--line:rgba(255,255,255,.13);--cream:#e9e5d5;--gold:#d8b67a;--green:#a6c49c}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101813;color:var(--cream);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -196,6 +196,26 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
 }
 #interactionHint{position:fixed;z-index:16;left:50%;bottom:calc(env(safe-area-inset-bottom) + 22px);transform:translateX(-50%);display:none;max-width:min(86vw,440px);padding:9px 14px;border:1px solid #d5c38b55;border-radius:20px;background:#101a13dd;color:#f0e5c4;font:600 10px/1.3 system-ui,sans-serif;letter-spacing:.08em;text-align:center;white-space:nowrap;pointer-events:none;box-shadow:0 6px 24px #0007}
 @media (pointer:coarse),(max-width:760px){#interactionHint{bottom:calc(env(safe-area-inset-bottom) + 76px);font-size:9px;padding:8px 11px}}
+
+/* Mobile HUD redesign: fewer controls, larger world view */
+#mobileAction,#mobileMenu{display:none}
+@media (pointer:coarse),(max-width:760px){
+ #gather,#eat,#drink,#extraActions,#camp{display:none!important}
+ #mobileAction,#mobileMenu{display:flex;position:fixed;z-index:18;right:17px;align-items:center;justify-content:center;min-height:48px;border:1px solid #e3d2a27a;border-radius:16px;background:linear-gradient(145deg,#344333f2,#111b14f5);color:#fff3d8;font-size:10px;font-weight:850;letter-spacing:.08em;box-shadow:0 7px 22px #0009;backdrop-filter:blur(12px);touch-action:manipulation}
+ #mobileAction{bottom:calc(env(safe-area-inset-bottom) + 112px);width:116px;padding:0 12px}
+ #mobileMenu{bottom:calc(env(safe-area-inset-bottom) + 174px);width:48px;height:44px;min-height:44px;font-size:19px;border-radius:14px}
+ #sprint{right:17px;bottom:calc(env(safe-area-inset-bottom) + 27px);width:74px;height:70px}
+ #stickBase{left:16px;bottom:calc(env(safe-area-inset-bottom) + 20px);width:116px;height:116px}
+ #stickKnob{width:46px;height:46px}
+ #survivalHud{top:calc(env(safe-area-inset-top) + 82px);left:8px;width:154px;padding:7px 8px;background:#0b120ebf;backdrop-filter:blur(7px)}
+ #survivalHud .surv-row{grid-template-columns:31px 1fr 22px;gap:4px;margin:4px 0}
+ #survivalHud .surv-track{height:5px}
+ #inventoryText{font-size:7px;margin-top:5px;padding-top:5px}
+ #readout{top:calc(env(safe-area-inset-top) + 8px);left:8px;padding:7px 9px;font-size:9px;min-width:0}
+ #netBox{top:calc(env(safe-area-inset-top) + 8px);right:8px;padding:7px 9px}
+ #interactionHint{bottom:calc(env(safe-area-inset-bottom) + 235px);max-width:75vw;white-space:normal}
+}
+@media (max-width:380px){#mobileAction{right:12px;width:104px}#mobileMenu{right:12px}#stickBase{width:104px;height:104px}#sprint{right:12px;width:66px;height:66px}}
 </style>
 </head>
 <body>
@@ -216,13 +236,13 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
 </div>
 <div id="moveZone"></div><div id="lookZone"></div>
 <div id="stickBase"><div class="stick-ring"></div><div id="stickKnob"></div></div>
-<button id="sprint">БЕГ</button><button id="camp">↶ К КОСТРУ</button>
+<button id="sprint">БЕГ</button><button id="camp">↶ К КОСТРУ</button><button id="mobileAction" aria-label="Действие">ДЕЙСТВИЕ</button><button id="mobileMenu" aria-label="Меню">☰</button>
 <button id="gather" class="surv-action">СБОР / ПРУД</button><button id="eat" class="surv-action">СЪЕСТЬ ЯГОДЫ</button><button id="drink" class="surv-action">ВЫПИТЬ ВОДУ</button>
 <div id="extraActions"><button id="chopBtn">РУБИТЬ</button><button id="craftBtn">КРАФТ</button><button id="buildBtn">СТРОИТЬ</button><button id="mapBtn">КАРТА</button><button id="torchBtn">ФАКЕЛ</button><button id="fishBtn">РЫБАЛКА</button><button id="cookBtn">ГОТОВИТЬ</button><button id="viewBtn">3-Е ЛИЦО</button><button id="jumpBtn">ПРЫЖОК</button><button id="crouchBtn">ПРИСЕСТЬ</button><button id="restBtn">ОТДОХНУТЬ</button><button id="chatAction">ЧАТ</button><button id="pauseAction">МЕНЮ</button></div>
 <div id="chatPanel"><div id="chatCard"><div class="chatHead"><b>ЧАТ ПУТЕШЕСТВЕННИКОВ</b><button id="closeChat">✕</button></div><div id="chatLog" aria-live="polite"></div><div class="chatCompose"><input id="chatInput" maxlength="120" placeholder="Напиши сообщение…" autocomplete="off"><button id="sendChat">ОТПРАВИТЬ</button></div><div class="chatNote">Чат доступен участникам твоей комнаты.</div></div></div><div id="gamePanel"><div id="gamePanelCard"></div></div>
 <div id="interactionHint" aria-live="polite"></div><div id="toast"></div>
 <div id="menu"><div id="menuCard">
- <header class="front-header"><div class="front-brand"><span class="brand-symbol">✳</span><div><b>QUIET WOODS</b><small>WILDERNESS SURVIVAL</small></div></div><div class="front-version">BUILD 1.0.0 · LIVING WILDLIFE</div></header>
+ <header class="front-header"><div class="front-brand"><span class="brand-symbol">✳</span><div><b>QUIET WOODS</b><small>WILDERNESS SURVIVAL</small></div></div><div class="front-version">BUILD 1.1.0 · MOBILE HUD</div></header>
  <nav class="front-nav"><button class="front-tab active" data-screen="play">ИГРАТЬ</button><button class="front-tab" data-screen="servers">СЕРВЕРЫ</button><button class="front-tab" data-screen="character">ПЕРСОНАЖ</button><button class="front-tab" data-screen="settings">НАСТРОЙКИ</button></nav>
  <main class="front-main">
   <section class="front-screen active" id="screen-play"><div class="front-hero"><div class="eyebrow">THE FOREST IS WAITING</div><h1>Тихий лес</h1><p>Исследуй неизвестные места. Собирай ресурсы. Построй убежище. Выживи в одиночку или вместе.</p></div><div class="play-layout"><div class="feature-tile"><div class="feature-image">✦</div><div class="feature-copy"><b>ОДИНОЧНОЕ ВЫЖИВАНИЕ</b><span>Продолжи свой мир или начни новое путешествие.</span></div><button class="btn primary" id="solo">НАЧАТЬ ИГРУ <span>→</span></button></div><div class="feature-tile compact"><div class="feature-copy"><b>ИГРА С ДРУГОМ</b><span>Создай приватную комнату бесплатно.</span></div><button class="btn" id="host">СОЗДАТЬ КОМНАТУ</button><button class="btn secondary" id="roomsBtn">ОТКРЫТЬ СПИСОК СЕРВЕРОВ</button></div></div><div id="menuStatus">Прогресс сохраняется на этом устройстве.</div><div id="inviteBanner"><span class="invite-icon">✉</span><span>Тебя пригласили в лес. Нажми «Войти к другу».</span></div></section>
@@ -304,8 +324,8 @@ function createFishingRodVisual(){
  g.rotation.set(-.58,0,-.14);g.visible=false;return g;
 }
 const firstPersonRod=createFishingRodVisual();firstPersonRod.position.set(.39,-.43,-.68);camera.add(firstPersonRod);
-const renderer=new THREE.WebGLRenderer({antialias:!LOW_SPEC,powerPreference:'high-performance',stencil:false,depth:true});
-renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.0:1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.98;renderer.shadowMap.enabled=!MOBILE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',stencil:false,depth:true});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.2:1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.06;renderer.shadowMap.enabled=!MOBILE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 
 // Прямой рендер без тяжёлых экранных эффектов: приоритет FPS на телефонах.
@@ -954,13 +974,26 @@ function updateInteractionHint(){
   if(animal)text=crouched?'ЖИВОТНОЕ РЯДОМ · ТЫ ДВИГАЕШЬСЯ ТИХО':'ЖИВОТНОЕ РЯДОМ · ПРИСЯДЬ И НЕ БЕГИ';
   else if(!searchedCells.has(Math.floor(px/10)+':'+Math.floor(pz/10)))text='ОБЫСКАТЬ МЕСТНОСТЬ';
  }
+ const action=$('mobileAction');
+ if(action){
+  let actionId='search',actionLabel='ОБЫСКАТЬ';
+  const nearPond=waterSources.some(w=>Math.hypot(px-w.x,pz-w.z)<w.r+2.2);
+  if(inventory.fishRaw>0&&nearCookingFire()){actionId='cook';actionLabel='ГОТОВИТЬ РЫБУ'}
+  else if(inventory.rod&&nearPond){actionId='fish';actionLabel='РЫБАЛКА'}
+  else if(nearest){actionId='search';actionLabel=nearest.type==='berries'?'СОБРАТЬ ЯГОДЫ':'ПОДОБРАТЬ'}
+  else if(nearPond){actionId='search';actionLabel='НАБРАТЬ ВОДУ'}
+  else if(hunger<48&&(inventory.berries>0||inventory.fishCooked>0)){actionId='eat';actionLabel='ПОЕСТЬ'}
+  else if(thirst<48&&inventory.water>0){actionId='drink';actionLabel='ПОПИТЬ'}
+  action.dataset.action=actionId;action.textContent=actionLabel;
+ }
  el.textContent=text?(coarse?'КНОПКА СБОРА · '+text:'E · '+text):'';el.style.display=text?'block':'none';
 }
 function jumpPlayer(){if(!started||!onGround)return;verticalVelocity=7.1;onGround=false}
 function toggleCrouch(){crouched=!crouched;toast(crouched?'Ты присел':'Ты встал')}
 function goCampfire(){px=0;pz=0;yaw=0;pitch=0;velocityX=velocityZ=0;toast('Вернулся к стартовому костру')}
 $('camp').addEventListener('click',goCampfire);$('torchBtn').addEventListener('click',toggleTorch);$('viewBtn').addEventListener('click',toggleViewMode);$('jumpBtn').addEventListener('click',jumpPlayer);$('crouchBtn').addEventListener('click',toggleCrouch);$('restBtn').addEventListener('click',restAtCamp);$('chatAction').addEventListener('click',()=>toggleChat());
- $('gather').addEventListener('click',searchSupplies);$('eat').addEventListener('click',eatFood);$('drink').addEventListener('click',drinkWater);$('fishBtn').addEventListener('click',fishAtPond);$('cookBtn').addEventListener('click',cookFish);$('chopBtn').addEventListener('click',chopTree);$('craftBtn').addEventListener('click',()=>openGamePanel('craft'));$('buildBtn').addEventListener('click',()=>openGamePanel('build'));$('mapBtn').addEventListener('click',()=>openGamePanel('map'));$('pauseBtn').addEventListener('click',()=>openGamePanel('pause'));$('pauseAction').addEventListener('click',()=>openGamePanel('pause'));
+ $('mobileAction').addEventListener('click',()=>{const action=$('mobileAction').dataset.action||'search';if(action==='cook')cookFish();else if(action==='fish')fishAtPond();else if(action==='eat')eatFood();else if(action==='drink')drinkWater();else searchSupplies()});$('mobileMenu').addEventListener('click',()=>openGamePanel('pause'));
+$('gather').addEventListener('click',searchSupplies);$('eat').addEventListener('click',eatFood);$('drink').addEventListener('click',drinkWater);$('fishBtn').addEventListener('click',fishAtPond);$('cookBtn').addEventListener('click',cookFish);$('chopBtn').addEventListener('click',chopTree);$('craftBtn').addEventListener('click',()=>openGamePanel('craft'));$('buildBtn').addEventListener('click',()=>openGamePanel('build'));$('mapBtn').addEventListener('click',()=>openGamePanel('map'));$('pauseBtn').addEventListener('click',()=>openGamePanel('pause'));$('pauseAction').addEventListener('click',()=>openGamePanel('pause'));
 
 // ---------- Онлайн без игрового сервера: PeerJS + WebRTC ----------
 let peer=null,connection=null,netRole='solo',lastSend=0,roomInvite='',networkPing=0,lastPingAt=0;
