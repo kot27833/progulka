@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Тихий лес">
-<title>Тихий лес — кооператив · build 1.1.0</title>
+<title>Тихий лес — кооператив · build 1.2.0</title>
 <style>
 :root{color-scheme:dark;--glass:rgba(12,19,16,.72);--line:rgba(255,255,255,.13);--cream:#e9e5d5;--gold:#d8b67a;--green:#a6c49c}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101813;color:var(--cream);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -200,7 +200,7 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
 /* Mobile HUD redesign: fewer controls, larger world view */
 #mobileAction,#mobileMenu{display:none}
 @media (pointer:coarse),(max-width:760px){
- #gather,#eat,#drink,#extraActions,#camp{display:none!important}
+ #gather,#eat,#drink,#camp{display:none!important}
  #mobileAction,#mobileMenu{display:flex;position:fixed;z-index:18;right:17px;align-items:center;justify-content:center;min-height:48px;border:1px solid #e3d2a27a;border-radius:16px;background:linear-gradient(145deg,#344333f2,#111b14f5);color:#fff3d8;font-size:10px;font-weight:850;letter-spacing:.08em;box-shadow:0 7px 22px #0009;backdrop-filter:blur(12px);touch-action:manipulation}
  #mobileAction{bottom:calc(env(safe-area-inset-bottom) + 112px);width:116px;padding:0 12px}
  #mobileMenu{bottom:calc(env(safe-area-inset-bottom) + 174px);width:48px;height:44px;min-height:44px;font-size:19px;border-radius:14px}
@@ -216,6 +216,17 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
  #interactionHint{bottom:calc(env(safe-area-inset-bottom) + 235px);max-width:75vw;white-space:normal}
 }
 @media (max-width:380px){#mobileAction{right:12px;width:104px}#mobileMenu{right:12px}#stickBase{width:104px;height:104px}#sprint{right:12px;width:66px;height:66px}}
+
+/* Mobile action drawer: keep mechanics accessible without covering the world. */
+@media (pointer:coarse),(max-width:760px){
+ #pauseBtn{display:none!important}
+ #extraActions{display:none!important;position:fixed;right:9px;left:auto;bottom:calc(env(safe-area-inset-bottom) + 188px);z-index:19;width:min(190px,52vw);max-height:46dvh;overflow-y:auto;overscroll-behavior:contain;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px;border:1px solid #d8c18c66;border-radius:13px;background:rgba(7,14,10,.94);box-shadow:0 12px 32px #000b;backdrop-filter:blur(14px)}
+ #extraActions.mobile-open{display:grid!important}
+ #extraActions button{min-width:0;min-height:38px;padding:0 5px;font-size:8px;letter-spacing:.02em;border-radius:8px}
+ #mobileMenu{right:17px;bottom:calc(env(safe-area-inset-bottom) + 185px);width:48px;height:44px;min-height:44px;border-radius:13px;font-size:22px}
+ #mobileAction{bottom:calc(env(safe-area-inset-bottom) + 112px)}
+}
+@media (max-width:380px){#extraActions{right:7px;width:180px;bottom:calc(env(safe-area-inset-bottom) + 178px)}#mobileMenu{right:12px}}
 </style>
 </head>
 <body>
@@ -236,13 +247,13 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
 </div>
 <div id="moveZone"></div><div id="lookZone"></div>
 <div id="stickBase"><div class="stick-ring"></div><div id="stickKnob"></div></div>
-<button id="sprint">БЕГ</button><button id="camp">↶ К КОСТРУ</button><button id="mobileAction" aria-label="Действие">ДЕЙСТВИЕ</button><button id="mobileMenu" aria-label="Меню">☰</button>
+<button id="sprint">БЕГ</button><button id="camp">↶ К КОСТРУ</button><button id="mobileAction" aria-label="Действие">ДЕЙСТВИЕ</button><button id="mobileMenu" aria-label="Игровые действия">＋</button>
 <button id="gather" class="surv-action">СБОР / ПРУД</button><button id="eat" class="surv-action">СЪЕСТЬ ЯГОДЫ</button><button id="drink" class="surv-action">ВЫПИТЬ ВОДУ</button>
-<div id="extraActions"><button id="chopBtn">РУБИТЬ</button><button id="craftBtn">КРАФТ</button><button id="buildBtn">СТРОИТЬ</button><button id="mapBtn">КАРТА</button><button id="torchBtn">ФАКЕЛ</button><button id="fishBtn">РЫБАЛКА</button><button id="cookBtn">ГОТОВИТЬ</button><button id="viewBtn">3-Е ЛИЦО</button><button id="jumpBtn">ПРЫЖОК</button><button id="crouchBtn">ПРИСЕСТЬ</button><button id="restBtn">ОТДОХНУТЬ</button><button id="chatAction">ЧАТ</button><button id="pauseAction">МЕНЮ</button></div>
+<div id="extraActions"><button id="gatherQuick">СОБИРАТЬ</button><button id="eatQuick">ЕСТЬ</button><button id="drinkQuick">ПИТЬ</button><button id="chopBtn">РУБИТЬ</button><button id="craftBtn">КРАФТ</button><button id="buildBtn">СТРОИТЬ</button><button id="mapBtn">КАРТА</button><button id="torchBtn">ФАКЕЛ</button><button id="fishBtn">РЫБАЛКА</button><button id="cookBtn">ГОТОВИТЬ</button><button id="viewBtn">3-Е ЛИЦО</button><button id="jumpBtn">ПРЫЖОК</button><button id="crouchBtn">ПРИСЕСТЬ</button><button id="restBtn">ОТДОХНУТЬ</button><button id="chatAction">ЧАТ</button><button id="pauseAction">МЕНЮ</button></div>
 <div id="chatPanel"><div id="chatCard"><div class="chatHead"><b>ЧАТ ПУТЕШЕСТВЕННИКОВ</b><button id="closeChat">✕</button></div><div id="chatLog" aria-live="polite"></div><div class="chatCompose"><input id="chatInput" maxlength="120" placeholder="Напиши сообщение…" autocomplete="off"><button id="sendChat">ОТПРАВИТЬ</button></div><div class="chatNote">Чат доступен участникам твоей комнаты.</div></div></div><div id="gamePanel"><div id="gamePanelCard"></div></div>
 <div id="interactionHint" aria-live="polite"></div><div id="toast"></div>
 <div id="menu"><div id="menuCard">
- <header class="front-header"><div class="front-brand"><span class="brand-symbol">✳</span><div><b>QUIET WOODS</b><small>WILDERNESS SURVIVAL</small></div></div><div class="front-version">BUILD 1.1.0 · MOBILE HUD</div></header>
+ <header class="front-header"><div class="front-brand"><span class="brand-symbol">✳</span><div><b>QUIET WOODS</b><small>WILDERNESS SURVIVAL</small></div></div><div class="front-version">BUILD 1.2.0 · FOREST VISUALS</div></header>
  <nav class="front-nav"><button class="front-tab active" data-screen="play">ИГРАТЬ</button><button class="front-tab" data-screen="servers">СЕРВЕРЫ</button><button class="front-tab" data-screen="character">ПЕРСОНАЖ</button><button class="front-tab" data-screen="settings">НАСТРОЙКИ</button></nav>
  <main class="front-main">
   <section class="front-screen active" id="screen-play"><div class="front-hero"><div class="eyebrow">THE FOREST IS WAITING</div><h1>Тихий лес</h1><p>Исследуй неизвестные места. Собирай ресурсы. Построй убежище. Выживи в одиночку или вместе.</p></div><div class="play-layout"><div class="feature-tile"><div class="feature-image">✦</div><div class="feature-copy"><b>ОДИНОЧНОЕ ВЫЖИВАНИЕ</b><span>Продолжи свой мир или начни новое путешествие.</span></div><button class="btn primary" id="solo">НАЧАТЬ ИГРУ <span>→</span></button></div><div class="feature-tile compact"><div class="feature-copy"><b>ИГРА С ДРУГОМ</b><span>Создай приватную комнату бесплатно.</span></div><button class="btn" id="host">СОЗДАТЬ КОМНАТУ</button><button class="btn secondary" id="roomsBtn">ОТКРЫТЬ СПИСОК СЕРВЕРОВ</button></div></div><div id="menuStatus">Прогресс сохраняется на этом устройстве.</div><div id="inviteBanner"><span class="invite-icon">✉</span><span>Тебя пригласили в лес. Нажми «Войти к другу».</span></div></section>
@@ -262,7 +273,7 @@ const MOBILE=matchMedia('(pointer:coarse)').matches||innerWidth<760;
 const LOW_SPEC=MOBILE;
 let lastFrame=0;
 const scene=new THREE.Scene();
-const skyCanvas=document.createElement('canvas');skyCanvas.width=1024;skyCanvas.height=512;const skyCtx=skyCanvas.getContext('2d');const skyGrad=skyCtx.createLinearGradient(0,0,0,512);skyGrad.addColorStop(0,'#426b91');skyGrad.addColorStop(.42,'#91b5c5');skyGrad.addColorStop(.76,'#d0d5c9');skyGrad.addColorStop(1,'#e1d7c3');skyCtx.fillStyle=skyGrad;skyCtx.fillRect(0,0,1024,512);let skySeed=1837;const skyRand=()=>{skySeed=(skySeed*1664525+1013904223)>>>0;return skySeed/4294967296};skyCtx.save();skyCtx.filter='blur(19px)';for(let i=0;i<42;i++){const x=skyRand()*1024,y=175+skyRand()*170,rx=35+skyRand()*95,ry=7+skyRand()*19;skyCtx.fillStyle='rgba(245,245,232,.075)';skyCtx.beginPath();skyCtx.ellipse(x,y,rx,ry,0,0,Math.PI*2);skyCtx.fill()}skyCtx.restore();const skyTexture=new THREE.CanvasTexture(skyCanvas);skyTexture.mapping=THREE.EquirectangularReflectionMapping;skyTexture.colorSpace=THREE.SRGBColorSpace;scene.background=skyTexture;scene.fog=new THREE.FogExp2(0xaeb8aa,MOBILE?.0095:.0068);
+const skyCanvas=document.createElement('canvas');skyCanvas.width=1024;skyCanvas.height=512;const skyCtx=skyCanvas.getContext('2d');const skyGrad=skyCtx.createLinearGradient(0,0,0,512);skyGrad.addColorStop(0,'#426b91');skyGrad.addColorStop(.42,'#91b5c5');skyGrad.addColorStop(.76,'#d0d5c9');skyGrad.addColorStop(1,'#e1d7c3');skyCtx.fillStyle=skyGrad;skyCtx.fillRect(0,0,1024,512);let skySeed=1837;const skyRand=()=>{skySeed=(skySeed*1664525+1013904223)>>>0;return skySeed/4294967296};skyCtx.save();skyCtx.filter='blur(19px)';for(let i=0;i<42;i++){const x=skyRand()*1024,y=175+skyRand()*170,rx=35+skyRand()*95,ry=7+skyRand()*19;skyCtx.fillStyle='rgba(245,245,232,.075)';skyCtx.beginPath();skyCtx.ellipse(x,y,rx,ry,0,0,Math.PI*2);skyCtx.fill()}skyCtx.restore();const skyTexture=new THREE.CanvasTexture(skyCanvas);skyTexture.mapping=THREE.EquirectangularReflectionMapping;skyTexture.colorSpace=THREE.SRGBColorSpace;scene.background=skyTexture;scene.fog=new THREE.FogExp2(0xaeb8aa,MOBILE?.0078:.0058);
 const skyStars=Array.from({length:MOBILE?180:520},()=>({x:skyRand()*1024,y:skyRand()*270,r:.45+skyRand()*1.25,alpha:.35+skyRand()*.65,phase:skyRand()*6.28}));
 const skyClouds=Array.from({length:46},()=>({x:skyRand()*1024,y:140+skyRand()*190,rx:25+skyRand()*85,ry:6+skyRand()*18,alpha:.025+skyRand()*.055}));
 let lastSkyUpdate=0;
@@ -325,11 +336,11 @@ function createFishingRodVisual(){
 }
 const firstPersonRod=createFishingRodVisual();firstPersonRod.position.set(.39,-.43,-.68);camera.add(firstPersonRod);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',stencil:false,depth:true});
-renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.2:1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.06;renderer.shadowMap.enabled=!MOBILE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.25:1.7));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=!MOBILE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 
 // Прямой рендер без тяжёлых экранных эффектов: приоритет FPS на телефонах.
-const ambient=new THREE.HemisphereLight(0xd7e2d6,0x293329,1.05);scene.add(ambient);
+const ambient=new THREE.HemisphereLight(0xdce9e2,0x20291f,MOBILE?1.12:1.0);scene.add(ambient);const forestFill=new THREE.DirectionalLight(0x9bb7c8,MOBILE?.32:.42);forestFill.position.set(28,16,24);scene.add(forestFill);
 const sun=new THREE.DirectionalLight(0xffe6bd,MOBILE?1.65:2.1);sun.position.set(-34,42,-20);sun.castShadow=!MOBILE;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.near=.5;sun.shadow.camera.far=145;sun.shadow.bias=-.00015;sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.normalBias=.035;scene.add(sun);scene.add(sun.target);
 
 // Статичное процедурное небо — без тяжёлого HDR и sky-shader.
@@ -992,7 +1003,7 @@ function jumpPlayer(){if(!started||!onGround)return;verticalVelocity=7.1;onGroun
 function toggleCrouch(){crouched=!crouched;toast(crouched?'Ты присел':'Ты встал')}
 function goCampfire(){px=0;pz=0;yaw=0;pitch=0;velocityX=velocityZ=0;toast('Вернулся к стартовому костру')}
 $('camp').addEventListener('click',goCampfire);$('torchBtn').addEventListener('click',toggleTorch);$('viewBtn').addEventListener('click',toggleViewMode);$('jumpBtn').addEventListener('click',jumpPlayer);$('crouchBtn').addEventListener('click',toggleCrouch);$('restBtn').addEventListener('click',restAtCamp);$('chatAction').addEventListener('click',()=>toggleChat());
- $('mobileAction').addEventListener('click',()=>{const action=$('mobileAction').dataset.action||'search';if(action==='cook')cookFish();else if(action==='fish')fishAtPond();else if(action==='eat')eatFood();else if(action==='drink')drinkWater();else searchSupplies()});$('mobileMenu').addEventListener('click',()=>openGamePanel('pause'));
+ $('mobileAction').addEventListener('click',()=>{const action=$('mobileAction').dataset.action||'search';if(action==='cook')cookFish();else if(action==='fish')fishAtPond();else if(action==='eat')eatFood();else if(action==='drink')drinkWater();else searchSupplies()});$('mobileMenu').addEventListener('click',()=>{const drawer=$('extraActions');const opened=drawer.classList.toggle('mobile-open');$('mobileMenu').textContent=opened?'×':'＋';$('mobileMenu').setAttribute('aria-label',opened?'Закрыть действия':'Игровые действия')});$('gatherQuick').addEventListener('click',()=>{searchSupplies();$('extraActions').classList.remove('mobile-open');$('mobileMenu').textContent='＋'});$('eatQuick').addEventListener('click',()=>{eatFood();$('extraActions').classList.remove('mobile-open');$('mobileMenu').textContent='＋'});$('drinkQuick').addEventListener('click',()=>{drinkWater();$('extraActions').classList.remove('mobile-open');$('mobileMenu').textContent='＋'});
 $('gather').addEventListener('click',searchSupplies);$('eat').addEventListener('click',eatFood);$('drink').addEventListener('click',drinkWater);$('fishBtn').addEventListener('click',fishAtPond);$('cookBtn').addEventListener('click',cookFish);$('chopBtn').addEventListener('click',chopTree);$('craftBtn').addEventListener('click',()=>openGamePanel('craft'));$('buildBtn').addEventListener('click',()=>openGamePanel('build'));$('mapBtn').addEventListener('click',()=>openGamePanel('map'));$('pauseBtn').addEventListener('click',()=>openGamePanel('pause'));$('pauseAction').addEventListener('click',()=>openGamePanel('pause'));
 
 // ---------- Онлайн без игрового сервера: PeerJS + WebRTC ----------
@@ -1011,7 +1022,7 @@ function saveProfile(){playerProfile={jacket:$('jacketColor').value,pants:$('pan
 loadProfile();
 for(const id of ['playerName','jacketColor','pantsColor','hairColor'])$(id).addEventListener('input',()=>{playerProfile.jacket=$('jacketColor').value;playerProfile.pants=$('pantsColor').value;playerProfile.hair=$('hairColor').value;applyProfilePreview()});
 $('saveCharacter').onclick=saveProfile;
-function applyGraphicsQuality(){const mode=$('qualityMode')?.value||'auto';let ratio=devicePixelRatio||1;if(mode==='high')ratio=Math.min(ratio,MOBILE?1.35:1.9);else if(mode==='performance')ratio=Math.min(ratio,.85);else ratio=Math.min(ratio,MOBILE?1.2:1.6);renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight);const shadows=mode==='high'&&!MOBILE;if(mode==='high'&&!MOBILE){renderer.shadowMap.enabled=true;sun.castShadow=true;sun.shadow.mapSize.set(1536,1536)}else{renderer.shadowMap.enabled=false;sun.castShadow=false}if(mode==='high'){ambient.intensity=1.0;sun.intensity=2.2}else if(mode==='performance'){ambient.intensity=1.2;sun.intensity=1.45}else{ambient.intensity=1.05;sun.intensity=MOBILE?1.65:2.1}toast(mode==='high'?'Высокое качество включено':mode==='performance'?'Режим производительности включён':'Автонастройка графики включена')}
+function applyGraphicsQuality(){const mode=$('qualityMode')?.value||'auto';let ratio=devicePixelRatio||1;if(mode==='high')ratio=Math.min(ratio,MOBILE?1.35:1.9);else if(mode==='performance')ratio=Math.min(ratio,.85);else ratio=Math.min(ratio,MOBILE?1.2:1.6);renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight);const shadows=mode==='high';if(shadows){renderer.shadowMap.enabled=true;sun.castShadow=true;sun.shadow.mapSize.set(MOBILE?768:1536,MOBILE?768:1536)}else{renderer.shadowMap.enabled=false;sun.castShadow=false}if(mode==='high'){ambient.intensity=MOBILE?1.08:1.0;sun.intensity=MOBILE?2.0:2.2}else if(mode==='performance'){ambient.intensity=1.2;sun.intensity=1.45}else{ambient.intensity=MOBILE?1.12:1.0;sun.intensity=MOBILE?1.65:2.1}toast(mode==='high'?'Высокое качество включено':mode==='performance'?'Режим производительности включён':'Автонастройка графики включена')}
 try{$('qualityMode').value=localStorage.getItem('quietWoods.quality')||'auto'}catch{}
 $('qualityMode').addEventListener('change',()=>{try{localStorage.setItem('quietWoods.quality',$('qualityMode').value)}catch{}applyGraphicsQuality()});
 
