@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Тихий лес">
-<title>Тихий лес — кооператив · build 0.9.9</title>
+<title>Тихий лес — кооператив · build 1.0.0</title>
 <style>
 :root{color-scheme:dark;--glass:rgba(12,19,16,.72);--line:rgba(255,255,255,.13);--cream:#e9e5d5;--gold:#d8b67a;--green:#a6c49c}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101813;color:var(--cream);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -592,14 +592,27 @@ function updatePondFish(dt,now){
  }
 }
 function updateWildlife(dt,now){
- for(const a of wildlifeNodes){const distance=Math.hypot(px-a.x,pz-a.z);if(distance>65)continue;a.turn-=dt;
-  if(distance<(a.type==='deer'?14:8)){a.heading=Math.atan2(a.z-pz,a.x-px);a.turn=.65}
-  else if(a.turn<=0){a.heading+=(Math.random()-.5)*2;a.turn=2+Math.random()*6}
-  const move=a.speed*(distance<(a.type==='deer'?14:8)?(a.type==='deer'?3.2:2.1):1)*dt,nx=a.x+Math.cos(a.heading)*move,nz=a.z+Math.sin(a.heading)*move;
-  a.x=nx;a.z=nz;a.group.position.set(a.x,terrain(a.x,a.z),a.z);a.group.rotation.y=-a.heading;
-  const bounce=Math.sin(now*.008+a.x)*.025;
-  if(a.type==='deer'){a.group.children[0].position.y=.72+bounce;const stride=Math.sin(now*.009+a.x)*.18;for(let i=3;i<a.group.children.length;i++)a.group.children[i].rotation.x=stride*(i%2?1:-1)}
-  else a.group.children[0].position.y=.23+bounce;
+ // Животные реагируют на шум игрока и источник света.
+ const moving=Math.hypot(velocityX,velocityZ)>.35,sprinting=moving&&(sprintTouch||keys.shift),noise=sprinting?25:moving?(crouched?6:13):4;
+ for(const a of wildlifeNodes){
+  const distance=Math.hypot(px-a.x,pz-a.z);if(distance>72)continue;
+  const alertRadius=(a.type==='deer'?10:6)+noise+(torchOn?5:0),flee=distance<alertRadius;
+  a.turn-=dt;
+  if(flee){a.heading=Math.atan2(a.z-pz,a.x-px);a.turn=.28}
+  else if(a.turn<=0){a.heading+=(Math.random()-.5)*(a.type==='deer'?.9:1.8);a.turn=2.5+Math.random()*6.5}
+  const pace=a.speed*(flee?(a.type==='deer'?3.7:2.7):(a.type==='deer'?.52:.72));
+  const nx=a.x+Math.cos(a.heading)*pace*dt,nz=a.z+Math.sin(a.heading)*pace*dt;
+  const nearby=obstaclesByChunk.get(Math.floor(nx/CHUNK)+','+Math.floor(nz/CHUNK))||[];
+  const blocked=nearby.some(o=>Math.hypot(nx-o.x,nz-o.z)<(o.r||.5)+.28);
+  if(!blocked){a.x=nx;a.z=nz}
+  a.group.position.set(a.x,terrain(a.x,a.z),a.z);
+  a.group.rotation.y=THREE.MathUtils.lerp(a.group.rotation.y,-a.heading,1-Math.exp(-dt*(flee?7:2.2)));
+  const bounce=Math.sin(now*(flee?.014:.006)+a.x)*.025;
+  if(a.type==='deer'){
+   a.group.children[0].position.y=.72+bounce;
+   const stride=flee?Math.sin(now*.025+a.x)*.42:Math.sin(now*.006+a.x)*.08;
+   for(let i=3;i<a.group.children.length;i++)a.group.children[i].rotation.x=stride*(i%2?1:-1);
+  }else a.group.children[0].position.y=.23+bounce+(flee?Math.abs(Math.sin(now*.018+a.x))*.12:0);
  }
 }
 function renderSurvivalHUD(){
