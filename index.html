@@ -581,7 +581,7 @@ function makeChunk(cx,cz){
   }else if(kind==='branches'){
    for(let bi=0;bi<3;bi++){const branch=new THREE.Mesh(new THREE.CylinderGeometry(.035,.052,.78,6),matTrunk);branch.rotation.z=Math.PI/2+(rand()-.5)*.24;branch.rotation.y=bi*.7;branch.position.set((bi-1)*.06,.08+bi*.025,(bi-1)*.13);branch.castShadow=true;node.add(branch)}
   }else{
-   for(let bi=0;bi<3;bi++){const stone=new THREE.Mesh(shared.rock,matRock),sc=.22+rand()*.16;stone.position.set((bi-1)*.22,.13+sc*.18,(bi%2)*.17-.08);stone.scale.set(sc*1.25,sc,sc);stone.rotation.set(rand(),rand()*2,rand());stone.castShadow=true;node.add(stone)}
+   for(let bi=0;bi<3;bi++){const stone=new THREE.Mesh(new THREE.IcosahedronGeometry(.5,1),matRock),sc=.22+rand()*.16;stone.position.set((bi-1)*.22,.13+sc*.18,(bi%2)*.17-.08);stone.scale.set(sc*1.25,sc,sc);stone.rotation.set(rand(),rand()*2,rand());stone.castShadow=true;node.add(stone)}
   }
   group.add(node);forageNodes.push({id,group:node,x:fx,z:fz,type:kind});
  }
@@ -638,7 +638,7 @@ const questSteps=[{event:'gather',target:5,title:'Собери 5 лесных р
 let questStage=0;const questStats={gather:0,axe:0,trees:0,shelter:0,rod:0,fish:0,cook:0};
 function renderQuestHUD(){const btn=$('questTracker'),txt=$('questText'),fill=$('questFill');if(!btn||!txt||!fill)return;if(questStage>=questSteps.length){txt.textContent='Первые испытания пройдены · свободное исследование';fill.style.width='100%';return}const q=questSteps[questStage],value=Math.min(q.target,questStats[q.event]||0);txt.textContent=q.title+' · '+value+'/'+q.target;fill.style.width=(value/q.target*100)+'%'}
 function renderJournal(){const el=$('journalContent');if(!el)return;el.innerHTML=questSteps.map((q,i)=>{const done=i<questStage,active=i===questStage,p=Math.min(q.target,questStats[q.event]||0);return '<div style="padding:10px 0;border-bottom:1px solid #ffffff18"><b style="color:'+(done?'#a9c99b':active?'#e4ce9d':'#899487')+'">'+(done?'✓':active?'▶':'○')+' '+q.title+'</b><div style="font-size:10px;color:#aab6a8;margin-top:4px">'+(done?'Выполнено':active?q.hint:p+'/'+q.target)+'</div></div>'}).join('')+'<p style="font-size:10px;color:#c4cbbd">После вводных заданий лес остаётся открытым для свободного исследования, строительства и рыбалки.</p>'}
-function trackQuest(event,amount=1){if(!Object.prototype.hasOwnProperty.call(questStats,event))return;questStats[event]=(questStats[event]||0)+Math.max(1,Math.floor(amount));let advanced=0;const rewards={gather:{stone:2,branches:1},axe:{water:2,bandages:1},trees:{branches:2},shelter:{wood:2,branches:3},rod:{berries:2},fish:{water:1},cook:{berries:3,water:2}};while(questStage<questSteps.length&&questStats[questSteps[questStage].event]>=questSteps[questStage].target){const key=questSteps[questStage].event;questStats[key]-=questSteps[questStage].target;questStage++;for(const [item,count] of Object.entries(rewards[key]||{}))inventory[item]=(inventory[item]||0)+count;advanced++;}renderQuestHUD();if(advanced){renderSurvivalHUD();toast('Цель выполнена! Припасы получены.');savePlayerState(true)}else if($('gamePanel').classList.contains('visible')&&$('gamePanelCard').querySelector('#journalContent'))renderJournal()}
+function trackQuest(event,amount=1){if(!Object.prototype.hasOwnProperty.call(questStats,event))return;questStats[event]=(questStats[event]||0)+Math.max(1,Math.floor(amount));let advanced=0;const rewards={gather:{stone:3,branches:2},axe:{water:2,bandages:1},trees:{branches:2},shelter:{wood:2,branches:3},rod:{berries:2},fish:{water:1},cook:{berries:3,water:2}};while(questStage<questSteps.length&&questStats[questSteps[questStage].event]>=questSteps[questStage].target){const key=questSteps[questStage].event;questStats[key]-=questSteps[questStage].target;questStage++;for(const [item,count] of Object.entries(rewards[key]||{}))inventory[item]=(inventory[item]||0)+count;advanced++;}renderQuestHUD();if(advanced){renderSurvivalHUD();toast('Цель выполнена! Припасы получены.');savePlayerState(true)}else if($('gamePanel').classList.contains('visible')&&$('gamePanelCard').querySelector('#journalContent'))renderJournal()}
 
 let survivalHudAt=0,lastFishingAt=0,lastRemoteFishingAt=0,fishingUntil=0;
 function updatePlayerWaterRipple(now){
@@ -1022,35 +1022,26 @@ $('lookZone').addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;
 ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>$('lookZone').addEventListener(ev,e=>{if(e.pointerId===lookId)lookId=null}));
 function canStand(nx,nz){if(remote&&Math.hypot(nx-remote.position.x,nz-remote.position.z)<.72)return false;for(const arr of obstaclesByChunk.values())for(const o of arr){const dx=nx-o.x,dz=nz-o.z;if(dx*dx+dz*dz<o.r*o.r)return false}return true}
 function toggleTorch(){if(inventory.torches<1){toast('Сделай факел в меню крафта');return}torchOn=!torchOn;torchProp.visible=torchOn&&!thirdPerson;torchLight.intensity=torchOn&&!thirdPerson?3.2:0;if(localAvatar?.userData.torch){localAvatar.userData.torch.visible=torchOn;localAvatar.userData.torchLight.intensity=torchOn?2.2:0}toast(torchOn?'Факел зажжён':'Факел погашен');savePlayerState(true)}
+function nearestTreeInFront(maxDistance=3.8){let target=null,best=maxDistance;for(const t of treeRecords){if(removedTrees.has(t.id))continue;const dx=t.wx-px,dz=t.wz-pz,d=Math.hypot(dx,dz),facing=Math.atan2(-dx,-dz),delta=Math.atan2(Math.sin(facing-yaw),Math.cos(facing-yaw));if(d<best&&Math.abs(delta)<.95){best=d;target=t}}return target}
 function updateInteractionHint(){
  const el=$('interactionHint');if(!el)return;if(!started){el.style.display='none';return}
- let text='',nearest=null,dist=2.8;const fishButton=$('fishBtn'),cookButton=$('cookBtn');if(fishButton)fishButton.style.display=inventory.rod?'block':'none';if(cookButton)cookButton.style.display=inventory.fishRaw>0&&nearCookingFire()?'block':'none';
- for(const node of forageNodes){const d=Math.hypot(px-node.x,pz-node.z);if(d<dist){nearest=node;dist=d}}
- if(inventory.fishRaw>0&&nearCookingFire())text='ПРИГОТОВИТЬ РЫБУ';else if(inventory.rod&&waterSources.some(w=>Math.hypot(px-w.x,pz-w.z)<w.r+2.2))text='РЫБАЛКА · ЗАБРОС УДОЧКИ';else if(nearest)text=nearest.type==='berries'?'СОБРАТЬ ЯГОДЫ':'ПОДОБРАТЬ ВЕТКИ';
- else{
-  let pond=null,pd=Infinity;for(const w of waterSources){const d=Math.hypot(px-w.x,pz-w.z);if(d<w.r+1.1&&d<pd){pond=w;pd=d}}
-  if(pond)text='НАБРАТЬ ВОДУ У ПРУДА';
- }
- if(!text){
-  let animal=null,animalDistance=20;
-  for(const a of wildlifeNodes){const d=Math.hypot(px-a.x,pz-a.z);if(d<animalDistance){animal=a;animalDistance=d}}
-  if(animal)text=crouched?'ЖИВОТНОЕ РЯДОМ · ТЫ ДВИГАЕШЬСЯ ТИХО':'ЖИВОТНОЕ РЯДОМ · ПРИСЯДЬ И НЕ БЕГИ';
-  else if(!searchedCells.has(Math.floor(px/10)+':'+Math.floor(pz/10)))text='ОБЫСКАТЬ МЕСТНОСТЬ';
- }
- const action=$('mobileAction');
- if(action){
-  let actionId='search',actionLabel='ОБЫСКАТЬ';
-  const nearPond=waterSources.some(w=>Math.hypot(px-w.x,pz-w.z)<w.r+2.2);
-  if(inventory.fishRaw>0&&nearCookingFire()){actionId='cook';actionLabel='ГОТОВИТЬ РЫБУ'}
-  else if(inventory.rod&&nearPond){actionId='fish';actionLabel='РЫБАЛКА'}
-  else if(nearest){actionId='search';actionLabel=nearest.type==='berries'?'СОБРАТЬ ЯГОДЫ':'ПОДОБРАТЬ'}
-  else if(nearPond){actionId='search';actionLabel='НАБРАТЬ ВОДУ'}
-  else if(hunger<48&&(inventory.berries>0||inventory.fishCooked>0)){actionId='eat';actionLabel='ПОЕСТЬ'}
-  else if(thirst<48&&inventory.water>0){actionId='drink';actionLabel='ПОПИТЬ'}
-  action.dataset.action=actionId;action.textContent=actionLabel;
- }
- el.textContent=text?(coarse?'КНОПКА СБОРА · '+text:'E · '+text):'';el.style.display=text?'block':'none';
+ const fishButton=$('fishBtn'),cookButton=$('cookBtn');if(fishButton)fishButton.style.display=inventory.rod?'block':'none';if(cookButton)cookButton.style.display=inventory.fishRaw>0&&nearCookingFire()?'block':'none';
+ let nearest=null,dist=2.8;for(const node of forageNodes){const d=Math.hypot(px-node.x,pz-node.z);if(d<dist){nearest=node;dist=d}}
+ const nearPond=waterSources.some(w=>Math.hypot(px-w.x,pz-w.z)<w.r+2.2),atPond=waterSources.some(w=>Math.hypot(px-w.x,pz-w.z)<w.r+1.1),tree=nearestTreeInFront();let actionId='search',actionLabel='ОБЫСКАТЬ',hint='ОБЫСКАТЬ ОКРЕСТНОСТИ';
+ if(inventory.fishRaw>0&&nearCookingFire()){actionId='cook';actionLabel='ГОТОВИТЬ';hint='ПРИГОТОВИТЬ РЫБУ У КОСТРА'}
+ else if(inventory.rod&&nearPond){actionId='fish';actionLabel='РЫБАЛКА';hint='ЗАБРОСИТЬ УДОЧКУ'}
+ else if(nearest){actionId='collect';actionLabel=nearest.type==='berries'?'ЯГОДЫ':nearest.type==='stone'?'КАМНИ':'ВЕТКИ';hint=nearest.type==='berries'?'СОБРАТЬ ЯГОДЫ':nearest.type==='stone'?'ПОДОБРАТЬ КАМНИ':'ПОДОБРАТЬ ВЕТКИ'}
+ else if(tree&&axeDurability>0){actionId='chop';actionLabel='РУБИТЬ';hint='СРУБИТЬ ДЕРЕВО'}
+ else if(atPond){actionId='water';actionLabel='НАБРАТЬ';hint='НАБРАТЬ ВОДУ У ПРУДА'}
+ else if(hunger<58&&(inventory.berries>0||inventory.fishCooked>0)){actionId='eat';actionLabel='ПОЕСТЬ';hint='ПОРА ПОЕСТЬ'}
+ else if(thirst<58&&inventory.water>0){actionId='drink';actionLabel='ПОПИТЬ';hint='ПОРА ПОПИТЬ'}
+ else if(tree&&axeDurability<=0){hint='НУЖЕН ТОПОР · СОБЕРИ КАМНИ И ВЕТКИ'}
+ let animal=null,animalDistance=20;for(const a of wildlifeNodes){const d=Math.hypot(px-a.x,pz-a.z);if(d<animalDistance){animal=a;animalDistance=d}}
+ if(animal&&animalDistance<7&&!nearest&&!tree&&!nearPond&&!inventory.fishRaw)hint=crouched?'ЖИВОТНОЕ РЯДОМ · ТЫ ДВИГАЕШЬСЯ ТИХО':'ЖИВОТНОЕ РЯДОМ · ПРИСЯДЬ';
+ const action=$('mobileAction');if(action){action.dataset.action=actionId;action.textContent=actionLabel}el.textContent=coarse?'ЦЕЛЬ: '+hint:'E · '+hint;el.style.display='block';
 }
+function performContextAction(){const action=$('mobileAction').dataset.action||'search';if(action==='chop')chopTree();else if(action==='cook')cookFish();else if(action==='fish')fishAtPond();else if(action==='water'){searchSupplies()}else if(action==='eat')eatFood();else if(action==='drink')drinkWater();else searchSupplies()}
+
 function jumpPlayer(){if(!started||!onGround)return;verticalVelocity=7.1;onGround=false}
 function toggleCrouch(){crouched=!crouched;toast(crouched?'Ты присел':'Ты встал')}
 function goCampfire(){px=0;pz=0;yaw=0;pitch=0;velocityX=velocityZ=0;toast('Вернулся к стартовому костру')}
@@ -1188,7 +1179,7 @@ function attachConnection(c){if(connection&&connection!==c){c.close();return}con
   if(packet.type==='nodeHarvested'&&typeof packet.id==='string'){removeForageNode(packet.id)}
   if(packet.type==='fishReward'&&netRole==='guest'){if(packet.caught&&Number.isFinite(packet.amount)){inventory.fishRaw+=Math.max(1,Math.min(2,Math.floor(packet.amount)));toast('На крючке рыба! Забирай улов.')}else toast('Рыба не клюнула. Попробуй ещё раз.');renderSurvivalHUD();savePlayerState(true)}
   if(packet.type==='searchReward'&&netRole==='guest'){grantSearchReward(packet.reward)}
-  if(packet.type==='forageReward'&&netRole==='guest'&&(packet.kind==='berries'||packet.kind==='branches')&&Number.isFinite(packet.amount)){grantForage(packet.kind,Math.max(1,Math.min(4,Math.floor(packet.amount))))}
+  if(packet.type==='forageReward'&&netRole==='guest'&&(packet.kind==='berries'||packet.kind==='branches'||packet.kind==='stone')&&Number.isFinite(packet.amount)){grantForage(packet.kind,Math.max(1,Math.min(4,Math.floor(packet.amount))))}
   if(packet.type==='treeRemoved'&&typeof packet.id==='string'){removedTrees.add(packet.id);const t=treeRecords.find(v=>v.id===packet.id);if(t)rebuildChunk(Math.floor(t.wx/CHUNK),Math.floor(t.wz/CHUNK));savePlayerState(true)}
   if(packet.type==='hello'&&netRole==='host'){createRemote(packet.name||'Друг',packet.profile||{});remoteTarget={x:Number(packet.x)||px+2,z:Number(packet.z)||pz+2,yaw:Number(packet.yaw)||0};c.send({type:'welcome',name:playerName(),profile:profilePacket(),x:px,z:pz,yaw});sendWorldSnapshot(c);setStatus('Друг подключён','#8cc58c');toast(`${remoteName} присоединился`)}
   else if(packet.type==='welcome'&&netRole==='guest'){createRemote(packet.name||'Хозяин',packet.profile||{});remoteTarget={x:Number(packet.x)||0,z:Number(packet.z)||0,yaw:Number(packet.yaw)||0};if(!hasLocalSave){px=(packet.x||0)+2.4;pz=(packet.z||0)+1.4}setStatus('Вы вместе в лесу','#8cc58c');$('join').disabled=false;$('menuStatus').textContent='Соединение установлено. Приятной игры!';savePlayerState(true);startWorld();toast('Подключение установлено!')}
