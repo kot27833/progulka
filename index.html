@@ -376,6 +376,7 @@ function createFishingRodVisual(){
 }
 const firstPersonRod=createFishingRodVisual();firstPersonRod.position.set(.39,-.43,-.68);camera.add(firstPersonRod);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',stencil:false,depth:true});
+let graphicsLightScale=1;
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.25:1.7));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=!MOBILE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 
@@ -420,7 +421,7 @@ const matBroadBunch=new THREE.MeshStandardMaterial({color:0x40583a,roughness:1})
 
 // PBR-фототекстуры: листва/хвоя на земле и настоящая кора с normal map.
 const texLoader=new THREE.TextureLoader();texLoader.setCrossOrigin('anonymous');
-function surfaceTexture(url,repeat,colorMap=false){const t=texLoader.load(url,undefined,undefined,e=>console.warn('Texture failed:',url,e));t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeat,repeat);t.anisotropy=Math.min(MOBILE?2:8,renderer.capabilities.getMaxAnisotropy());if(colorMap)t.colorSpace=THREE.SRGBColorSpace;return t}
+const worldTextures=[];function surfaceTexture(url,repeat,colorMap=false){const t=texLoader.load(url,undefined,undefined,e=>console.warn('Texture failed:',url,e));t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeat,repeat);t.anisotropy=Math.min(MOBILE?2:8,renderer.capabilities.getMaxAnisotropy());if(colorMap)t.colorSpace=THREE.SRGBColorSpace;worldTextures.push(t);return t}
 const groundAlbedo=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_diff_1k.jpg',14,true);
 const groundNormal=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_nor_gl_1k.jpg',14);
 const groundRough=surfaceTexture('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_rough_1k.jpg',14);
@@ -803,7 +804,7 @@ function updateSurvival(dt,now){
  const dawnGlow=Math.max(0,1-Math.abs(dayTime-6)/2.8,1-Math.abs(dayTime-18)/2.8);
  sun.color.setHex(dawnGlow>.25?0xffc9a6:daylight<.14?0x9baed4:0xffffff);
  ambient.color.setHex(dawnGlow>.25?0xead0b8:daylight<.14?0x7388ae:0xffffff);
- sun.intensity=.06+daylight*1.05;ambient.intensity=.15+daylight*.42;
+ sun.intensity=(.06+daylight*1.05)*graphicsLightScale;ambient.intensity=(.15+daylight*.42)*graphicsLightScale;forestFill.intensity=(.16+daylight*.26)*graphicsLightScale;
  const cold=weather==='Снег'?9:weather==='Дождь'?4:weather==='Туман'?2:0;
  temperature= Math.round(18+daylight*7-cold-(dayTime<6||dayTime>20?7:0)+(Math.hypot(px,pz)<4?3:0));
  if((hunger<=0||thirst<=0||temperature<5)&&!nearCampfire())health=Math.max(0,health-.65*dt);
@@ -903,6 +904,7 @@ function drawMiniMap(){const c=$('miniMapCanvas');if(!c)return;const ctx=c.getCo
 
 
 function getSave(key){try{const raw=localStorage.getItem(key);if(!raw)return null;const v=JSON.parse(raw);return v&&Number.isFinite(v.x)&&Number.isFinite(v.z)?v:null}catch{return null}}
+function updateMenuSavePreview(){const save=getSave(SAVE_PREFIX+'solo'),box=$('savePreview');if(!box)return;const title=$('saveTitle'),meta=$('saveMeta'),day=$('saveDay'),button=$('solo');if(save){const dayNumber=Math.max(1,(Number(save.worldDay)||0)+1);box.classList.add('has-save');title.textContent='СОХРАНЁННЫЙ МИР';meta.textContent='Последняя позиция: X '+Math.round(save.x)+' · Z '+Math.round(save.z)+' · прогресс хранится на этом устройстве';day.textContent='ДЕНЬ '+dayNumber;button.innerHTML='ПРОДОЛЖИТЬ ПУТЕШЕСТВИЕ <span>→</span>'}else{box.classList.remove('has-save');title.textContent='НОВОЕ ПУТЕШЕСТВИЕ';meta.textContent='Лес ждёт своего первого исследователя.';day.textContent='ДЕНЬ 1';button.innerHTML='НАЧАТЬ ПУТЕШЕСТВИЕ <span>→</span>'}}
 function loadPlayerState(key){currentSaveKey=SAVE_PREFIX+key;const v=getSave(currentSaveKey);hasLocalSave=!!v;velocityX=velocityZ=0;verticalOffset=verticalVelocity=0;onGround=true;crouched=false;torchOn=false;torchLight.intensity=0;torchProp.visible=false;if(localAvatar?.userData.torch){localAvatar.userData.torch.visible=false;localAvatar.userData.torchLight.intensity=0}weatherTimer=0;fishingUntil=0;lastFishingAt=0;Object.assign(inventory,{berries:2,water:2,wood:0,stone:0,branches:0,bandages:0,torches:0,rod:0,spear:0,meat:0,meatCooked:0,hide:0,fishRaw:0,fishCooked:0});if(v){questStage=Math.max(0,Math.min(questSteps.length,Number(v.questStage)||0));for(const key of Object.keys(questStats))questStats[key]=Math.max(0,Number(v.questStats?.[key])||0);mapMarkers.length=0;for(const m of Array.isArray(v.mapMarkers)?v.mapMarkers:[])if(Number.isFinite(m.x)&&Number.isFinite(m.z)&&mapMarkers.length<20)mapMarkers.push({x:m.x,z:m.z,label:String(m.label||'Метка')});px=v.x;pz=v.z;yaw=Number(v.yaw)||0;pitch=THREE.MathUtils.clamp(Number(v.pitch)||0,-1.15,1.15);if(v.name)$('playerName').value=v.name;if(Number.isFinite(v.worldDay))worldDay=v.worldDay;if(Number.isFinite(v.dayTime))dayTime=v.dayTime;if(['Ясно','Облачно','Дождь','Туман','Снег'].includes(v.weather))weather=v.weather;seasonIndex=-1;applySeason();if(v.survival){health=Number(v.survival.health??100);hunger=Number(v.survival.hunger??100);thirst=Number(v.survival.thirst??100);stamina=Number(v.survival.stamina??100);axeDurability=Number(v.survival.axeDurability??0);Object.assign(inventory,v.survival.inventory||{})}searchedCells.clear();for(const id of v.searched||[])searchedCells.add(id);harvestedNodes.clear();for(const id of v.harvestedNodes||[])if(typeof id==='string')harvestedNodes.add(id);removedTrees.clear();for(const id of v.removedTrees||[])removedTrees.add(id);huntedAnimals.clear();for(const id of v.huntedAnimals||[])huntedAnimals.add(id);builtShelters.length=0;for(const b of v.builtShelters||[])builtShelters.push(b);builtFires.length=0;for(const b of v.builtFires||[])builtFires.push(b)}else{
  questStage=0;for(const key of Object.keys(questStats))questStats[key]=0;mapMarkers.length=0;px=0;pz=0;yaw=0;pitch=0;velocityX=velocityZ=0;verticalOffset=verticalVelocity=0;onGround=true;crouched=false;
  health=100;hunger=100;thirst=100;stamina=100;temperature=20;axeDurability=0;
@@ -1092,16 +1094,32 @@ function saveProfile(){playerProfile={jacket:$('jacketColor').value,pants:$('pan
 loadProfile();
 for(const id of ['playerName','jacketColor','pantsColor','hairColor'])$(id).addEventListener('input',()=>{playerProfile.jacket=$('jacketColor').value;playerProfile.pants=$('pantsColor').value;playerProfile.hair=$('hairColor').value;applyProfilePreview()});
 $('saveCharacter').onclick=saveProfile;
-function applyGraphicsQuality(silent=false){const mode=$('qualityMode')?.value||'auto';let ratio=devicePixelRatio||1;if(mode==='high')ratio=Math.min(ratio,MOBILE?1.35:1.9);else if(mode==='performance')ratio=Math.min(ratio,.85);else ratio=Math.min(ratio,MOBILE?1.2:1.6);renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight);const shadows=mode==='high';if(shadows){renderer.shadowMap.enabled=true;sun.castShadow=true;sun.shadow.mapSize.set(MOBILE?768:1536,MOBILE?768:1536)}else{renderer.shadowMap.enabled=false;sun.castShadow=false}if(mode==='high'){ambient.intensity=MOBILE?1.08:1.0;sun.intensity=MOBILE?2.0:2.2}else if(mode==='performance'){ambient.intensity=1.2;sun.intensity=1.45}else{ambient.intensity=MOBILE?1.12:1.0;sun.intensity=MOBILE?1.65:2.1}if(!silent)toast(mode==='high'?'Высокое качество включено':mode==='performance'?'Режим производительности включён':'Автонастройка графики включена')}
-try{$('qualityMode').value=localStorage.getItem('quietWoods.quality')||'auto'}catch{}
-$('qualityMode').addEventListener('change',()=>{try{localStorage.setItem('quietWoods.quality',$('qualityMode').value)}catch{}applyGraphicsQuality()});applyGraphicsQuality(true);
+function applyGraphicsQuality(silent=false){
+ const mode=$('qualityMode')?.value||'auto';let ratio=devicePixelRatio||1;
+ if(mode==='high')ratio=Math.min(ratio,MOBILE?1.35:1.9);else if(mode==='balanced')ratio=Math.min(ratio,MOBILE?1.12:1.5);else if(mode==='performance')ratio=Math.min(ratio,.85);else ratio=Math.min(ratio,MOBILE?1.2:1.6);
+ renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight);
+ const shadows=mode==='high'||(!MOBILE&&(mode==='auto'||mode==='balanced'));renderer.shadowMap.enabled=shadows;sun.castShadow=shadows;
+ const shadowSize=mode==='high'?(MOBILE?512:1536):1024;if(shadows){if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.camera.updateProjectionMatrix();sun.shadow.needsUpdate=true}else if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
+ graphicsLightScale=mode==='high'?1.08:mode==='performance'?.96:mode==='balanced'?1.02:1;
+ const anisotropy=mode==='high'?(MOBILE?4:12):mode==='balanced'?(MOBILE?3:8):mode==='performance'?1:(MOBILE?2:6),maxAniso=renderer.capabilities.getMaxAnisotropy();for(const texture of worldTextures)texture.anisotropy=Math.min(anisotropy,maxAniso);
+ renderer.toneMappingExposure=mode==='high'?1.14:mode==='performance'?1.04:mode==='balanced'?1.1:1.12;
+ const status=$('graphicsStatus');if(status)status.textContent='WebGLRenderer · DPR '+ratio.toFixed(2)+' · тени '+(shadows?'включены':'выключены')+' · фильтрация текстур '+Math.min(anisotropy,maxAniso)+'×';
+ if(!silent)toast(mode==='high'?'Высокое качество включено':mode==='performance'?'Режим производительности включён':mode==='balanced'?'Сбалансированное качество включено':'Автонастройка графики включена');
+}
+try{$('qualityMode').value=localStorage.getItem('quietWoods.quality')||'auto';$('chunkDistance').value=localStorage.getItem('quietWoods.chunkDistance')||'auto';$('chunkLoadMode').value=localStorage.getItem('quietWoods.chunkLoadMode')||'auto'}catch{}
+$('qualityMode').addEventListener('change',()=>{try{localStorage.setItem('quietWoods.quality',$('qualityMode').value)}catch{}applyGraphicsQuality()});
+$('chunkDistance').addEventListener('change',()=>{try{localStorage.setItem('quietWoods.chunkDistance',$('chunkDistance').value)}catch{}applyChunkSettings(true,false)});
+$('chunkLoadMode').addEventListener('change',()=>{try{localStorage.setItem('quietWoods.chunkLoadMode',$('chunkLoadMode').value)}catch{}applyChunkSettings(false,false)});
+$('resetGraphicsSettings').addEventListener('click',()=>{$('qualityMode').value='auto';$('chunkDistance').value='auto';$('chunkLoadMode').value='auto';try{localStorage.setItem('quietWoods.quality','auto');localStorage.setItem('quietWoods.chunkDistance','auto');localStorage.setItem('quietWoods.chunkLoadMode','auto')}catch{}applyGraphicsQuality(true);applyChunkSettings(true,true);toast('Графические настройки сброшены')});
+applyGraphicsQuality(true);applyChunkSettings(false,true);
 
+updateMenuSavePreview();
 document.querySelectorAll('.front-tab').forEach(tab=>tab.addEventListener('click',()=>{document.querySelectorAll('.front-tab').forEach(x=>x.classList.toggle('active',x===tab));document.querySelectorAll('.front-screen').forEach(x=>x.classList.toggle('active',x.id==='screen-'+tab.dataset.screen))}));
 $('roomsBtn').onclick=()=>document.querySelector('[data-screen="servers"]').click();
 $('hostFromServers').onclick=()=>$('host').click();
 
-function returnToMainMenu(){savePlayerState(true);started=false;if(localAvatar)localAvatar.visible=false;$('gamePanel').classList.remove('visible');$('menu').style.display='flex';$('extraActions').style.display='none';$('pauseBtn').classList.remove('visible');$('host').disabled=false;$('menuStatus').textContent=connection&&connection.open?'Ты вернулся в меню. Текущее соединение сохранено — можно продолжить.':'Прогресс сохранён на этом устройстве.';}
-function startWorld(){started=true;renderQuestHUD();startForestAmbience();$('gamePanel').classList.remove('visible');$('menu').style.display='none';$('pauseBtn').classList.add('visible');$('extraActions').style.display='grid';$('stickBase').style.display=coarse?'block':'none';$('sprint').style.display=coarse?'block':'none';$('camp').style.display=coarse?'block':'none';$('gather').style.display=coarse?'block':'none';$('eat').style.display=coarse?'block':'none';$('drink').style.display=coarse?'block':'none';renderSurvivalHUD();savePlayerState(true);if(hasLocalSave)toast('Мир и припасы восстановлены');if(!coarse)toast('WASD — движение · E — искать · 1/2 — еда/вода')}
+function returnToMainMenu(){savePlayerState(true);updateMenuSavePreview();started=false;if(localAvatar)localAvatar.visible=false;$('gamePanel').classList.remove('visible');$('menu').style.display='flex';$('extraActions').style.display='none';$('pauseBtn').classList.remove('visible');$('host').disabled=false;$('menuStatus').textContent=connection&&connection.open?'Ты вернулся в меню. Текущее соединение сохранено — можно продолжить.':'Прогресс сохранён на этом устройстве.';}
+function startWorld(){started=true;renderQuestHUD();startForestAmbience();$('gamePanel').classList.remove('visible');$('menu').style.display='none';$('pauseBtn').classList.add('visible');$('extraActions').style.display='grid';$('stickBase').style.display=coarse?'block':'none';$('sprint').style.display=coarse?'block':'none';$('camp').style.display=coarse?'block':'none';$('gather').style.display=coarse?'block':'none';$('eat').style.display=coarse?'block':'none';$('drink').style.display=coarse?'block':'none';renderSurvivalHUD();savePlayerState(true);updateMenuSavePreview();if(hasLocalSave)toast('Мир и припасы восстановлены');if(!coarse)toast('WASD — движение · E — искать · 1/2 — еда/вода')}
 function makeRoomId(){return 'forest'+Math.random().toString(36).slice(2,9)+Math.random().toString(36).slice(2,4)}
 function makeInviteUrl(id){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',id);return u.href}
 function showRoom(id){roomInvite=makeInviteUrl(id);$('roomBox').style.display='block';$('roomCode').textContent=roomInvite}
@@ -1289,7 +1307,7 @@ function animate(){requestAnimationFrame(animate);const now=performance.now();if
  renderer.render(scene,camera)
 }
 updateChunks();applySeason();camera.position.set(0,terrain(0,0)+1.72,0);animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);const q=$('qualityMode')?.value||'auto';renderer.setPixelRatio(Math.min(devicePixelRatio||1,q==='high'?(MOBILE?1.35:1.9):q==='performance'?.85:(MOBILE?1.2:1.6)))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();applyGraphicsQuality(true);applyChunkSettings(false,true)});
 addEventListener('beforeunload',()=>{savePlayerState(true);try{connection?.close();peer?.destroy()}catch{}});
  addEventListener('pagehide',()=>savePlayerState(true));
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')savePlayerState(true)});
