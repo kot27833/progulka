@@ -1011,7 +1011,7 @@ function saveProfile(){playerProfile={jacket:$('jacketColor').value,pants:$('pan
 loadProfile();
 for(const id of ['playerName','jacketColor','pantsColor','hairColor'])$(id).addEventListener('input',()=>{playerProfile.jacket=$('jacketColor').value;playerProfile.pants=$('pantsColor').value;playerProfile.hair=$('hairColor').value;applyProfilePreview()});
 $('saveCharacter').onclick=saveProfile;
-function applyGraphicsQuality(){const mode=$('qualityMode')?.value||'auto';let ratio=devicePixelRatio||1;if(mode==='high')ratio=Math.min(ratio,MOBILE?1.35:1.9);else if(mode==='performance')ratio=Math.min(ratio,.85);else ratio=Math.min(ratio,MOBILE?1:1.6);renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight);const shadows=mode==='high'&&!MOBILE;if(mode==='high'&&!MOBILE){renderer.shadowMap.enabled=true;sun.castShadow=true;sun.shadow.mapSize.set(1536,1536)}else{renderer.shadowMap.enabled=false;sun.castShadow=false}if(mode==='high'){ambient.intensity=1.0;sun.intensity=2.2}else if(mode==='performance'){ambient.intensity=1.2;sun.intensity=1.45}else{ambient.intensity=1.05;sun.intensity=MOBILE?1.65:2.1}toast(mode==='high'?'Высокое качество включено':mode==='performance'?'Режим производительности включён':'Автонастройка графики включена')}
+function applyGraphicsQuality(){const mode=$('qualityMode')?.value||'auto';let ratio=devicePixelRatio||1;if(mode==='high')ratio=Math.min(ratio,MOBILE?1.35:1.9);else if(mode==='performance')ratio=Math.min(ratio,.85);else ratio=Math.min(ratio,MOBILE?1.2:1.6);renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight);const shadows=mode==='high'&&!MOBILE;if(mode==='high'&&!MOBILE){renderer.shadowMap.enabled=true;sun.castShadow=true;sun.shadow.mapSize.set(1536,1536)}else{renderer.shadowMap.enabled=false;sun.castShadow=false}if(mode==='high'){ambient.intensity=1.0;sun.intensity=2.2}else if(mode==='performance'){ambient.intensity=1.2;sun.intensity=1.45}else{ambient.intensity=1.05;sun.intensity=MOBILE?1.65:2.1}toast(mode==='high'?'Высокое качество включено':mode==='performance'?'Режим производительности включён':'Автонастройка графики включена')}
 try{$('qualityMode').value=localStorage.getItem('quietWoods.quality')||'auto'}catch{}
 $('qualityMode').addEventListener('change',()=>{try{localStorage.setItem('quietWoods.quality',$('qualityMode').value)}catch{}applyGraphicsQuality()});
 
@@ -1204,7 +1204,7 @@ function animate(){requestAnimationFrame(animate);const now=performance.now();if
  renderer.render(scene,camera)
 }
 updateChunks();applySeason();camera.position.set(0,terrain(0,0)+1.72,0);animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.0:1.6))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.2:1.6))});
 addEventListener('beforeunload',()=>{savePlayerState(true);try{connection?.close();peer?.destroy()}catch{}});
  addEventListener('pagehide',()=>savePlayerState(true));
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')savePlayerState(true)});
