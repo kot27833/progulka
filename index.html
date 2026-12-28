@@ -222,7 +222,7 @@ input{width:100%;border:1px solid #ffffff22;border-radius:10px;background:#080e0
 <div id="chatPanel"><div id="chatCard"><div class="chatHead"><b>ЧАТ ПУТЕШЕСТВЕННИКОВ</b><button id="closeChat">✕</button></div><div id="chatLog" aria-live="polite"></div><div class="chatCompose"><input id="chatInput" maxlength="120" placeholder="Напиши сообщение…" autocomplete="off"><button id="sendChat">ОТПРАВИТЬ</button></div><div class="chatNote">Чат доступен участникам твоей комнаты.</div></div></div><div id="gamePanel"><div id="gamePanelCard"></div></div>
 <div id="interactionHint" aria-live="polite"></div><div id="toast"></div>
 <div id="menu"><div id="menuCard">
- <header class="front-header"><div class="front-brand"><span class="brand-symbol">✳</span><div><b>QUIET WOODS</b><small>WILDERNESS SURVIVAL</small></div></div><div class="front-version">BUILD 0.9.9 · WATER & NIGHT FX</div></header>
+ <header class="front-header"><div class="front-brand"><span class="brand-symbol">✳</span><div><b>QUIET WOODS</b><small>WILDERNESS SURVIVAL</small></div></div><div class="front-version">BUILD 1.0.0 · LIVING WILDLIFE</div></header>
  <nav class="front-nav"><button class="front-tab active" data-screen="play">ИГРАТЬ</button><button class="front-tab" data-screen="servers">СЕРВЕРЫ</button><button class="front-tab" data-screen="character">ПЕРСОНАЖ</button><button class="front-tab" data-screen="settings">НАСТРОЙКИ</button></nav>
  <main class="front-main">
   <section class="front-screen active" id="screen-play"><div class="front-hero"><div class="eyebrow">THE FOREST IS WAITING</div><h1>Тихий лес</h1><p>Исследуй неизвестные места. Собирай ресурсы. Построй убежище. Выживи в одиночку или вместе.</p></div><div class="play-layout"><div class="feature-tile"><div class="feature-image">✦</div><div class="feature-copy"><b>ОДИНОЧНОЕ ВЫЖИВАНИЕ</b><span>Продолжи свой мир или начни новое путешествие.</span></div><button class="btn primary" id="solo">НАЧАТЬ ИГРУ <span>→</span></button></div><div class="feature-tile compact"><div class="feature-copy"><b>ИГРА С ДРУГОМ</b><span>Создай приватную комнату бесплатно.</span></div><button class="btn" id="host">СОЗДАТЬ КОМНАТУ</button><button class="btn secondary" id="roomsBtn">ОТКРЫТЬ СПИСОК СЕРВЕРОВ</button></div></div><div id="menuStatus">Прогресс сохраняется на этом устройстве.</div><div id="inviteBanner"><span class="invite-icon">✉</span><span>Тебя пригласили в лес. Нажми «Войти к другу».</span></div></section>
@@ -948,6 +948,11 @@ function updateInteractionHint(){
   let pond=null,pd=Infinity;for(const w of waterSources){const d=Math.hypot(px-w.x,pz-w.z);if(d<w.r+1.1&&d<pd){pond=w;pd=d}}
   if(pond)text='НАБРАТЬ ВОДУ У ПРУДА';
   else if(!searchedCells.has(Math.floor(px/10)+':'+Math.floor(pz/10)))text='ОБЫСКАТЬ МЕСТНОСТЬ';
+ }
+ if(!text){
+  let animal=null,animalDistance=20;
+  for(const a of wildlifeNodes){const d=Math.hypot(px-a.x,pz-a.z);if(d<animalDistance){animal=a;animalDistance=d}}
+  if(animal)text=crouched?'ЖИВОТНОЕ РЯДОМ · ТЫ ДВИГАЕШЬСЯ ТИХО':'ЖИВОТНОЕ РЯДОМ · ПРИСЯДЬ И НЕ БЕГИ';
  }
  el.textContent=text?(coarse?'КНОПКА СБОРА · '+text:'E · '+text):'';el.style.display=text?'block':'none';
 }
