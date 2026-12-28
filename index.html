@@ -947,12 +947,12 @@ function updateInteractionHint(){
  else{
   let pond=null,pd=Infinity;for(const w of waterSources){const d=Math.hypot(px-w.x,pz-w.z);if(d<w.r+1.1&&d<pd){pond=w;pd=d}}
   if(pond)text='НАБРАТЬ ВОДУ У ПРУДА';
-  else if(!searchedCells.has(Math.floor(px/10)+':'+Math.floor(pz/10)))text='ОБЫСКАТЬ МЕСТНОСТЬ';
  }
  if(!text){
   let animal=null,animalDistance=20;
   for(const a of wildlifeNodes){const d=Math.hypot(px-a.x,pz-a.z);if(d<animalDistance){animal=a;animalDistance=d}}
   if(animal)text=crouched?'ЖИВОТНОЕ РЯДОМ · ТЫ ДВИГАЕШЬСЯ ТИХО':'ЖИВОТНОЕ РЯДОМ · ПРИСЯДЬ И НЕ БЕГИ';
+  else if(!searchedCells.has(Math.floor(px/10)+':'+Math.floor(pz/10)))text='ОБЫСКАТЬ МЕСТНОСТЬ';
  }
  el.textContent=text?(coarse?'КНОПКА СБОРА · '+text:'E · '+text):'';el.style.display=text?'block':'none';
 }
